@@ -137,6 +137,69 @@ await session('admin', async ({ page, text, has, dialogs, nav, back, step }) => 
   });
 });
 
+// ---- acuity screen + remote (same browser = the second-monitor path; the internet path is blocked here) ------------
+await session('admin', async ({ page, has, dialogs, nav, step }) => {
+  const screen = await page.context().newPage();
+  const dlg = page.locator('[role=dialog]');
+  const status = v => page.waitForFunction(v => document.querySelector('[data-va-status]')?.dataset.vaStatus === v, v, { timeout: 8000 });
+  let code = '';
+  await step('acuity screen: calibration is required, then saved', async () => {
+    await screen.setViewportSize({ width: 1600, height: 900 });
+    await screen.goto(BASE + 'va-chart.html');
+    code = await screen.locator('#code').innerText();
+    if (!/^\d{6}$/.test(code)) throw new Error('no code: ' + code);
+    await screen.locator('#settings').click(); await screen.locator('#save').click();
+    if (!(await screen.locator('#err').innerText())) throw new Error('saved without a distance');
+    await screen.locator('#dist').fill('4');
+    const px = await screen.locator('#ruler').evaluate(e => e.getBoundingClientRect().width);
+    await screen.locator('#mm').fill(String(Math.round(px / 2))); // 2 px per mm
+    if (process.env.E2E_SHOT_DIR) await screen.screenshot({ path: process.env.E2E_SHOT_DIR + '/setup.png' });
+    await screen.locator('#save').click();
+    if (process.env.E2E_SHOT_DIR) await screen.screenshot({ path: process.env.E2E_SHOT_DIR + '/idle.png' });
+  });
+  await step('acuity remote: pairs, and the letters on the screen have the exact size and directions', async () => {
+    await nav('المرضى'); await page.getByText('الملف الكامل').first().click();
+    await page.getByText('الفحوصات').first().click(); await page.getByText('فحص جديد').first().click(); await dialogs(1);
+    await dlg.getByText('شاشة قياس النظر').click();
+    await dlg.getByLabel('رقم الشاشة').fill(code); await dlg.getByRole('button', { name: 'توصيل' }).click();
+    await status('ok');
+    const check = async va => {
+      const turns = l => l.map(p => ((/rotate\((\d+)/.exec(p.getAttribute('transform')) || [])[1]));
+      const a = await page.locator('[data-va-level]').locator('xpath=..').locator('svg path').evaluateAll(turns);
+      const b = await screen.locator('#chart path').evaluateAll(turns);
+      if (!a.length || a.join() !== b.join()) throw new Error('remote ' + a + ' / screen ' + b);
+      const h = await screen.locator('#chart path').first().evaluate(p => p.getBoundingClientRect().height);
+      const want = 2 * 4000 * Math.tan(2.5 / 60 * Math.PI / 180) / va * 2;
+      if (Math.abs(h - want) > 0.5) throw new Error(va + ': height ' + h + ' expected ' + want);
+    };
+    await check(0.1);
+    for (let i = 0; i < 4; i++) await dlg.getByRole('button', { name: 'أصغر' }).click();
+    await page.waitForFunction(() => document.querySelector('[data-va-level]').dataset.vaLevel === '0.5'); await status('ok');
+    await check(0.5);
+    if (process.env.E2E_SHOT_DIR) { await screen.screenshot({ path: process.env.E2E_SHOT_DIR + '/screen.png' }); await page.screenshot({ path: process.env.E2E_SHOT_DIR + '/remote.png' }); }
+  });
+  await step('acuity remote: records into the chosen eye and measurement only', async () => {
+    const cell = id => page.locator(`[data-va-cell=${id}]`).innerText();
+    await dlg.getByRole('button', { name: /^سجّل/ }).click();
+    if (await cell('od-ucva') !== '0.5' || await cell('os-ucva') !== '—') throw new Error('UCVA right not recorded alone');
+    await dlg.getByRole('group', { name: 'العين' }).getByRole('button', { name: 'اليسرى' }).click();
+    await dlg.getByRole('button', { name: 'أفضل تصحيح' }).click(); await status('ok');
+    await dlg.getByRole('button', { name: /^سجّل/ }).click();
+    if (await cell('os-bcva') !== '0.5' || await cell('od-bcva') !== '—') throw new Error('BCVA left not recorded alone');
+  });
+  await step('acuity remote: no recording once the screen is closed', async () => {
+    await screen.close();
+    await dlg.getByRole('button', { name: 'غيّر', exact: true }).click(); await status('no');
+    if (!(await dlg.getByRole('button', { name: /^سجّل/ }).isDisabled())) throw new Error('record still enabled');
+  });
+  await step('acuity remote: the saved exam carries the values', async () => {
+    await dlg.getByRole('button', { name: 'حفظ الفحص' }).click();
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('iapp_exams') || '[]').some(e => e.visualAcuityL === '0.5'), null, { timeout: 8000 });
+    const ex = await page.evaluate(() => JSON.parse(localStorage.getItem('iapp_exams') || '[]').pop());
+    if (!ex || ex.ophth.va.od.ucva !== '0.5' || ex.visualAcuityL !== '0.5' || ex.visualAcuityR) throw new Error(JSON.stringify(ex && [ex.ophth, ex.visualAcuityR, ex.visualAcuityL]));
+  });
+});
+
 // ---- secretary shell ------------------------------------------------------------------------------------------
 await session('secretary', async ({ page, has, dialogs, back, step }) => {
   await step('shell loads', async () => { await has('الانتظار'); });

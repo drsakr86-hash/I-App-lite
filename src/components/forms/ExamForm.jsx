@@ -25,6 +25,7 @@ import { appendWorkup } from '../../modules/special-exam/ddx.js';
 import { isEnabled } from '../../modules/feature-flags/index.js';
 import { can } from '../../app/permissions.js';
 // loaded only when the atlas flag is on and the role may use it (keeps the sync layer out of the plain exam form)
+const VaScreenPanel = lazy(() => import('./VaScreenPanel.jsx'));
 const ExamAtlasStep = lazy(() => import('../atlas/ExamAtlasStep.jsx'));
 
 // Three-step examination add/edit form. Exact port of the legacy runtime's
@@ -54,6 +55,7 @@ export default function ExamForm({ initial, patientId, patient = null, session =
   const setOphth = o => setF(v => ({ ...v, ophth: o }));
   const iopHigh = anyIopHigh(f.iopR, f.iopL);
   const signed = isSigned(initial);
+  const vaScreen = isEnabled('va_screen') && !signed;
   const [amendReason, setAmendReason] = useState('');
   const payload = () => finalizeExamSpecial(applyOphthToExam(buildExamPayload({ ...f, id: f.id || draftId }, patientId, Date.now())));
   const stLabel = examStatus(initial);
@@ -74,6 +76,7 @@ export default function ExamForm({ initial, patientId, patient = null, session =
           ))}
         </div>
       )}
+      {vaScreen && (quick || cur === 'clinical') && <Suspense fallback={null}><VaScreenPanel f={f} setF={setF} /></Suspense>}
       {quick && <QuickExam f={f} setF={setF} onPickGuide={guideOn && !signed ? () => setPickingGuide(true) : null} />}
       {quick && pickingGuide && (
         <Suspense fallback={null}>

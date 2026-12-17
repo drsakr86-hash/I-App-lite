@@ -17,7 +17,7 @@ const FONTS = "iapp-font-" + IMG_VERSION;
 const MAX_IMGS = 150;
 
 async function precacheAll(cache) {
-  const urls = ["./", "./index.html", "./queue-display.html", ...PRECACHE];
+  const urls = ["./", "./index.html", "./queue-display.html", "./va-chart.html", ...PRECACHE];
   const unique = [...new Set(urls)];
   // "reload": bypass the HTTP cache so the files are the ones of this deploy, not a stale CDN/browser copy.
   await Promise.all(unique.map(async u => {
@@ -68,6 +68,8 @@ async function pageHandler(request) {
     if (response && response.ok) return response;
   } catch (_) { /* fall through to the cache */ }
   const cache = await caches.open(SHELL);
+  // the acuity screen is a page of its own: offline it must not turn into the app
+  if (/\/va-chart\.html$/.test(new URL(request.url).pathname)) { const own = await cache.match("./va-chart.html"); if (own) return own; }
   return (await cache.match("./index.html")) ||
          (await cache.match("./")) ||
          new Response("لا يوجد اتصال ولم يتم تخزين التطبيق بعد.", { status: 503 });
