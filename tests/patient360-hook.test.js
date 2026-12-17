@@ -182,6 +182,29 @@ test('exam save: honest status (synced / local-only / failed) and double submit 
   h.unmount();
 });
 
+test('exam save: sign / amend options reach the data layer; no "unsaved changes" state is left; a refused amendment keeps the form', async () => {
+  resetRpc();
+  handlers.iapp_get_patient_360_timeline = async () => ({ data: file360('T-A', 'a1'), error: null });
+  const seen = []; let next = { coreSynced: true, coreError: null, status: 'synced' };
+  const h = mount(props(PA, { onSaveExam: async (e, o) => { seen.push(o); return next; } }));
+  await settle();
+  const open = () => act(() => { h.ctx.setModal('addExam'); h.ctx.markModalDirty(); });
+  open();
+  await act(async () => { await h.ctx.onSaveExam({ id: 9 }, { sign: true }); });
+  assert.equal(seen[0].sign, true); assert.equal(typeof seen[0].onLocalSaved, 'function');
+  assert.equal(h.ctx.modal, null);
+  open();
+  next = { status: 'blocked', coreError: 'offline', steps: [] };
+  await act(async () => { await h.ctx.onSaveExam({ id: 9 }, { amend: true, reason: 'typo in IOP' }); });
+  assert.equal(seen[1].amend, true); assert.equal(seen[1].reason, 'typo in IOP');
+  assert.equal(h.ctx.modal, 'addExam');
+  assert.equal(h.ctx.saveStatus.kind, 'failed');
+  next = { coreSynced: true, status: 'amended', steps: [] };
+  await act(async () => { await h.ctx.onSaveExam({ id: 9 }, { amend: true, reason: 'typo in IOP' }); });
+  assert.equal(h.ctx.modal, null); assert.equal(h.ctx.saveStatus.kind, 'saved');
+  h.unmount();
+});
+
 test('deleting a Core-only record is refused with an explanation instead of silently doing nothing', async () => {
   resetRpc();
   handlers.iapp_get_patient_360_timeline = async () => ({ data: file360('T-A', 'a1'), error: null });

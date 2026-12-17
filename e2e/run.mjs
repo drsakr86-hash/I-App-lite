@@ -194,6 +194,7 @@ await session('admin', async ({ page, has, dialogs, nav, step }) => {
   });
   await step('acuity remote: the saved exam carries the values', async () => {
     await dlg.getByRole('button', { name: 'حفظ الفحص' }).click();
+    await dialogs(0); // closes at once: no "unsaved changes" question after saving
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('iapp_exams') || '[]').some(e => e.visualAcuityL === '0.5'), null, { timeout: 8000 });
     const ex = await page.evaluate(() => JSON.parse(localStorage.getItem('iapp_exams') || '[]').pop());
     if (!ex || ex.ophth.va.od.ucva !== '0.5' || ex.visualAcuityL !== '0.5' || ex.visualAcuityR) throw new Error(JSON.stringify(ex && [ex.ophth, ex.visualAcuityR, ex.visualAcuityL]));
