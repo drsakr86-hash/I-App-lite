@@ -236,10 +236,7 @@ export default function PatientFile({ ctx }) {
             doctorNames={doctorNames}
             prices={prices}
             patientId={curPatient.id}
-            onSave={v => {
-              onSaveVisit(v);
-              setModal(null);
-            }}
+            onSave={onSaveVisit}
             onClose={() => setModal(null)}
           />
         </Dirty></Modal>
@@ -251,10 +248,7 @@ export default function PatientFile({ ctx }) {
             prices={prices}
             initial={modal.editVisit}
             patientId={curPatient.id}
-            onSave={v => {
-              onSaveVisit(v);
-              setModal(null);
-            }}
+            onSave={onSaveVisit}
             onClose={() => setModal(null)}
           />
         </Dirty></Modal>
@@ -267,10 +261,7 @@ export default function PatientFile({ ctx }) {
             patient={curPatient}
             session={ctx.session}
             priorExams={patientRecords}
-            onSave={(e, o) => {
-              onSaveExam(e, o);
-              setModal(null);
-            }}
+            onSave={onSaveExam}
             onClose={() => setModal(null)}
           />
         </Dirty></Modal>
@@ -284,10 +275,7 @@ export default function PatientFile({ ctx }) {
             patient={curPatient}
             session={ctx.session}
             priorExams={patientRecords}
-            onSave={(e, o) => {
-              onSaveExam(e, o);
-              setModal(null);
-            }}
+            onSave={onSaveExam}
             onClose={() => setModal(null)}
           />
         </Dirty></Modal>

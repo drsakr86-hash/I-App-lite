@@ -470,6 +470,10 @@ export function usePatientFile({
       const r = await fn({
         onLocalSaved: () => { closeModalClean(); report('saving', t('g1.hook.savedLocalSyncing', { what })); }
       });
+      if (r && r.status === 'blocked') { // refused (signed exam): nothing was stored, and an open form keeps what was typed
+        report('failed', t('g1.hook.blocked', { what, err: errMsg(r.coreError) }));
+        return r;
+      }
       const [kind, message] = coreMessage(what, r);
       closeModalClean();
       report(kind, message);
@@ -481,8 +485,17 @@ export function usePatientFile({
     }
   });
 
-  const handleSaveExam = e => runSave('exam:' + (e && e.id), t('g1.what.exam'), opts => onSaveExam(e, opts));
-  const handleSaveVisit = v => runSave('visit:' + (v && v.id), t('g1.what.visit'), opts => onSaveVisit(v, opts));
+  // A submitted form closes at once, without the "unsaved changes" question. An amendment of a signed exam is the
+  // exception: the server may refuse it, so its form stays open until the answer arrives.
+  // o = { sign: true } or { amend: true, reason } from the exam form.
+  const handleSaveExam = (e, o) => {
+    if (!(o && o.amend)) closeModalClean();
+    return runSave('exam:' + (e && e.id), t('g1.what.exam'), opts => onSaveExam(e, { ...o, ...opts }));
+  };
+  const handleSaveVisit = v => {
+    closeModalClean();
+    return runSave('visit:' + (v && v.id), t('g1.what.visit'), opts => onSaveVisit(v, opts));
+  };
   const handlePatientSave = updated => exclusive('patient:' + (updated && updated.id), async () => {
     setCurPatient(updated);
     closeModalClean();
