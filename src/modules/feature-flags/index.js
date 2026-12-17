@@ -13,7 +13,9 @@ export const FLAG_DEFS = Object.freeze({
   // Rule-based differential diagnosis / work-up suggestions (decision support, doctor decides)
   ddx: Object.freeze({ env: 'VITE_FF_DDX', storageKey: 'iapp_ff_ddx', fallback: true }),
   // Phase 1 "from paper to app": quick arrival at the front desk + one-page quick exam (?ff=-quick_desk turns it off)
-  quick_desk: Object.freeze({ env: 'VITE_FF_QUICK_DESK', storageKey: 'iapp_ff_quick_desk', fallback: true })
+  quick_desk: Object.freeze({ env: 'VITE_FF_QUICK_DESK', storageKey: 'iapp_ff_quick_desk', fallback: true }),
+  // Visual-acuity screen (public/va-chart.html) driven from the exam form (?ff=-va_screen turns it off)
+  va_screen: Object.freeze({ env: 'VITE_FF_VA_SCREEN', storageKey: 'iapp_ff_va_screen', fallback: true })
 });
 
 const ON = new Set(['1', 'true', 'on', 'yes']);

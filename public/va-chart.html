@@ -1,0 +1,200 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff"><title>I App — شاشة قياس النظر</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#fff;color:#000;font-family:Tahoma,'Segoe UI',Arial,sans-serif}
+body{overflow:hidden}
+#chart{position:fixed;top:0;left:0;right:0;bottom:0}
+#chart svg{position:absolute;top:0;left:0;width:100%;height:100%}
+#idle{position:fixed;top:0;left:0;right:0;bottom:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:24px}
+#idle h1{font-size:32px;margin:0 0 20px}
+#code{font-size:96px;font-weight:700;letter-spacing:12px;direction:ltr}
+.sub{color:#555;font-size:20px;line-height:1.8;max-width:760px}
+#bar{position:fixed;bottom:16px;left:0;right:0;text-align:center}
+button{border:1px solid #777;border-radius:10px;background:#f2f2f2;color:#000;font:inherit;font-size:18px;padding:12px 20px;margin:4px;cursor:pointer}
+button.main{background:#0b5f6a;border-color:#0b5f6a;color:#fff}
+button:focus,input:focus{outline:4px solid #f0a500}
+#setup{position:fixed;top:0;left:0;right:0;bottom:0;background:#fff;overflow:auto;padding:24px}
+#setup h1{font-size:26px;margin:0 0 16px}
+#setup .in{max-width:900px;margin:0 auto}
+#setup label{display:block;font-size:20px;font-weight:700;margin:22px 0 6px}
+#setup input[type=number]{font:inherit;font-size:24px;width:180px;padding:8px;border:1px solid #777;border-radius:8px;direction:ltr;text-align:center}
+#setup input[type=checkbox]{width:24px;height:24px;vertical-align:middle}
+#ruler{height:26px;background:#000;margin:16px auto;position:relative}
+#err{color:#b00020;font-size:18px;font-weight:700;min-height:28px;margin-top:12px}
+.hide{display:none!important}
+</style></head>
+<body>
+<div id="chart" class="hide"></div>
+<div id="idle">
+  <h1>شاشة قياس النظر</h1>
+  <div class="sub">رقم الشاشة</div>
+  <div id="code"></div>
+  <div class="sub">اكتب الرقم في «شاشة قياس النظر» داخل شيت الكشف</div>
+  <div class="sub" id="info"></div>
+</div>
+<div id="bar"><button id="full">ملء الشاشة</button><button id="settings">ضبط المسافة والمقاس</button></div>
+<div id="setup" class="hide"><div class="in">
+  <h1>ضبط الشاشة (مرة واحدة)</h1>
+  <button id="full2">ملء الشاشة أولاً</button>
+  <label for="dist">١. المسافة من عين المريض إلى الشاشة بالمتر</label>
+  <input id="dist" type="number" min="1" max="8" step="0.05" inputmode="decimal">
+  <div class="sub"><input id="mirror" type="checkbox"> <label for="mirror" style="display:inline;font-size:18px;font-weight:400">المريض يرى الشاشة في مرآة (اكتب المسافة كاملة: من العين للمرآة ثم للشاشة)</label></div>
+  <label for="mm">٢. قِس طول الشريط الأسود بالمسطرة واكتبه بالملليمتر</label>
+  <div id="ruler"></div>
+  <input id="mm" type="number" min="40" max="3000" step="1" inputmode="numeric">
+  <div class="sub" id="check"></div>
+  <div id="err" role="alert"></div>
+  <button id="save" class="main">حفظ</button><button id="cancel">إلغاء</button>
+</div></div>
+<script>
+(function(){
+'use strict';
+// ES5 on purpose: TV browsers are old. Receives what to show from the exam form; carries no patient data at all.
+var SB_URL='https://mofdveiwlaymlabvsypu.supabase.co';
+var SB_KEY='sb_publishable_tVZ1mUOyb3vOjRV1jBpq6g_P2u-xIqF';
+var $=function(id){return document.getElementById(id);};
+
+/*core-start*/
+// MUST match src/modules/va-screen/model.js (tests/va-screen.test.js compares them).
+var VA_LEVELS=['0.1','0.2','0.3','0.4','0.5','0.6','0.7','0.8','0.9','1.00'];
+var E='M0 0H5V1H1V2H5V3H1V4H5V5H0Z',R='M4.9495 2A2.5 2.5 0 1 0 4.9495 3L3.9142 3A1.5 1.5 0 1 1 3.9142 2Z';
+var GLYPHS={E:[E,E,E,E],C:[R,R,R,R],L:['M0 0H1V2H4V0H5V5H4V3H1V5H0Z','M0 2.5A2.5 2.5 0 1 0 5 2.5A2.5 2.5 0 1 0 0 2.5ZM1 2.5A1.5 1.5 0 1 0 4 2.5A1.5 1.5 0 1 0 1 2.5Z','M0 0H5V1H3V5H2V1H0Z','M0 0H1.1L2.5 3.7L3.9 0H5L3.05 5H1.95Z']};
+function heightMm(d,va){return 2*d*1000*Math.tan((2.5/60)*Math.PI/180)/Number(va);}
+// How the request fits this screen: size in CSS px, how many letters fit (gap = one letter), and whether one stroke has at least 2 real pixels.
+function layout(req,cfg,W,H,dpr){
+  var h=heightMm(cfg.dist,req.va)*cfg.ppm,fit=h>H*0.9?0:Math.floor((W*0.96/h+1)/2);
+  return {h:h,shown:Math.max(0,Math.min(req.count,fit)),fine:h/5*dpr>=2};
+}
+function validShow(m){
+  if(!m||m.t!=='show'||VA_LEVELS.indexOf(m.va)<0||!GLYPHS.hasOwnProperty(m.kind)||!(m.count===1||m.count===5)||!m.line||m.line.length!==5)return false;
+  for(var i=0;i<5;i++)if([0,1,2,3].indexOf(m.line[i])<0)return false;
+  return true;
+}
+/*core-end*/
+
+function get(k){try{return localStorage.getItem(k);}catch(e){return null;}}
+function put(k,v){try{localStorage.setItem(k,v);}catch(e){/* private mode: asked again next time */}}
+var code=get('va_screen_code');
+if(!/^\d{6}$/.test(code||'')){code=String(Math.floor(100000+Math.random()*900000));put('va_screen_code',code);}
+$('code').textContent=code;
+
+// Calibration belongs to one display at one zoom: if either changes, it must be measured again.
+function displayKey(){return screen.width+'x'+screen.height+'@'+(window.devicePixelRatio||1);}
+var cfg=null;
+try{cfg=JSON.parse(get('va_screen_cfg')||'null');}catch(e){cfg=null;}
+function calibrated(){return !!(cfg&&cfg.dist>=1&&cfg.dist<=8&&cfg.ppm>0&&cfg.key===displayKey());}
+
+var req=null,lay=null,lastRemote=0,links=[];
+function status(){
+  var on=calibrated()&&setupHidden();
+  return {t:'st',from:req?req.from:'',n:req?req.n:0,shown:on&&lay?lay.shown:0,fine:!!(lay&&lay.fine),dist:cfg?cfg.dist:0,cal:on};
+}
+function tell(){var s=status();for(var i=0;i<links.length;i++)links[i](s);}
+function setupHidden(){return $('setup').classList.contains('hide');}
+
+function render(){
+  var on=calibrated(),showing=!!req&&on;
+  $('idle').classList.toggle('hide',showing);$('chart').classList.toggle('hide',!showing);$('bar').classList.toggle('hide',showing);
+  $('info').textContent=on?'المسافة '+cfg.dist+' متر'+(cfg.mirror?' · عبر مرآة':''):'اضبط المسافة والمقاس أولاً حتى تعمل الشاشة';
+  var c=$('chart');c.textContent='';lay=null;
+  if(!showing)return;
+  var W=window.innerWidth,H=window.innerHeight;
+  lay=layout(req,cfg,W,H,window.devicePixelRatio||1);
+  if(!lay.shown)return;
+  var ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+  svg.setAttribute('viewBox','0 0 '+W+' '+H);
+  var k=lay.h/5,x0=(W-lay.h*(2*lay.shown-1))/2,y=(H-lay.h)/2;
+  for(var i=0;i<lay.shown;i++){
+    var p=document.createElementNS(ns,'path'),s=req.line[i],turn=req.kind==='L'?0:s*90;
+    p.setAttribute('d',GLYPHS[req.kind][s]);p.setAttribute('fill-rule','evenodd');p.setAttribute('fill','#000');
+    p.setAttribute('transform','translate('+(x0+i*2*lay.h)+' '+y+') scale('+k+') rotate('+turn+' 2.5 2.5)');
+    svg.appendChild(p);
+  }
+  if(cfg.mirror)svg.style.transform='scaleX(-1)'; // the mirror turns it back, so the patient sees what the doctor's panel shows
+  c.appendChild(svg);
+}
+
+function receive(m){
+  if(!m)return;
+  if(m.t==='blank'){if(req&&req.from===m.from){req=null;render();}return;}
+  if(!validShow(m))return;
+  lastRemote=Date.now();
+  // k = periodic repeat: it never takes the screen from the device that is using it
+  var mine=!req||req.from===m.from;
+  if(mine?(!req||m.n>=req.n):!m.k){
+    var same=req&&req.from===m.from&&req.n===m.n;
+    req={from:String(m.from),n:m.n,va:m.va,kind:m.kind,line:m.line.slice(0),count:m.count};
+    if(!same)render();
+  }
+  tell();
+}
+
+// ── Links: same computer (second monitor) and internet ──
+try{var bc=new BroadcastChannel('iapp_va_'+code);bc.onmessage=function(e){receive(e.data);};links.push(function(s){bc.postMessage(s);});}catch(e){/* old browser: the internet link is enough */}
+function connect(){
+  var sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+  var ch=sb.channel('iapp_va_'+code,{config:{broadcast:{self:false}}}),ready=false;
+  ch.on('broadcast',{event:'va'},function(p){receive(p&&p.payload);}).subscribe(function(st){ready=st==='SUBSCRIBED';if(ready)tell();});
+  links.push(function(s){if(ready)ch.send({type:'broadcast',event:'va',payload:s});});
+}
+(function loadLib(){
+  var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.js';
+  s.onload=connect;s.onerror=function(){setTimeout(loadLib,15000);};document.head.appendChild(s);
+})();
+
+// ── Setup ──
+function rulerPx(){return Math.round($('ruler').parentNode.clientWidth*0.8);}
+function drawRuler(){$('ruler').style.width=rulerPx()+'px';}
+function readSetup(){
+  var d=Number($('dist').value),mm=Number($('mm').value);
+  if(!(d>=1&&d<=8))return {err:'اكتب المسافة من 1 إلى 8 متر'};
+  if(!(mm>=40&&mm<=3000))return {err:'اكتب طول الشريط بالملليمتر (مثلاً 400)'};
+  return {cfg:{dist:d,ppm:rulerPx()/mm,mirror:$('mirror').checked,key:displayKey(),mm:mm,px:rulerPx()}};
+}
+function showCheck(){
+  var r=readSetup();$('err').textContent='';
+  $('check').textContent=r.cfg?'للمراجعة: ارتفاع العلامة عند 0.1 يجب أن يكون '+heightMm(r.cfg.dist,'0.1').toFixed(1)+' مم على الشاشة':'';
+}
+function openSetup(){
+  $('setup').classList.remove('hide');drawRuler();
+  $('dist').value=cfg&&cfg.dist||'';$('mirror').checked=!!(cfg&&cfg.mirror);
+  $('mm').value=calibrated()&&cfg.px===rulerPx()?cfg.mm:'';
+  showCheck();$('dist').focus();tell();
+}
+function closeSetup(){$('setup').classList.add('hide');render();tell();}
+$('dist').oninput=$('mm').oninput=showCheck;
+$('settings').onclick=openSetup;$('cancel').onclick=closeSetup;
+$('save').onclick=function(){var r=readSetup();if(r.err){$('err').textContent=r.err;return;}cfg=r.cfg;put('va_screen_cfg',JSON.stringify(cfg));closeSetup();};
+
+function full(){
+  var d=document.documentElement,f=d.requestFullscreen||d.webkitRequestFullscreen;
+  try{var p=f&&f.call(d);if(p&&p.catch)p.catch(function(){});}catch(e){/* not supported on this TV */}
+  awake();
+}
+$('full').onclick=full;$('full2').onclick=full;
+var lock=null;
+function awake(){try{if(navigator.wakeLock&&!lock)navigator.wakeLock.request('screen').then(function(l){lock=l;l.addEventListener('release',function(){lock=null;});}).catch(function(){});}catch(e){/* optional */}}
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')awake();});
+
+// Resizing or zooming changes what is on the screen, so the panel is told again.
+window.addEventListener('resize',function(){if(!setupHidden()){drawRuler();showCheck();}render();tell();});
+
+// Tap during a test: the buttons come back for a few seconds.
+var barTimer=null;
+$('chart').onclick=function(){$('bar').classList.remove('hide');clearTimeout(barTimer);barTimer=setTimeout(function(){if(req&&calibrated())$('bar').classList.add('hide');},5000);};
+
+// Without the app: arrows change the size and Enter/Space changes the letters (ignored while the exam form is in control).
+function randomLine(){var a=[],l=req?req.line[0]:-1;while(a.length<5){var x=Math.floor(Math.random()*4);if(x===l)x=(x+1)%4;a.push(x);l=x;}return a;}
+document.addEventListener('keydown',function(e){
+  if(!setupHidden()){if(e.key==='Escape')closeSetup();return;}
+  if(Date.now()-lastRemote<15000||!calibrated()||(e.target&&e.target.tagName==='BUTTON'))return;
+  var i=req?VA_LEVELS.indexOf(req.va):0;
+  if(e.key==='ArrowUp')i=req?Math.max(0,i-1):0;else if(e.key==='ArrowDown')i=req?Math.min(VA_LEVELS.length-1,i+1):0;
+  else if(e.key==='Escape'){req=null;render();return;}
+  else if(e.key!=='Enter'&&e.key!==' ')return;
+  e.preventDefault();
+  req={from:'local',n:0,va:VA_LEVELS[i],kind:req?req.kind:'E',line:randomLine(),count:5};render();tell();
+});
+render();
+})();
+</script>
+</body></html>
