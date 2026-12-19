@@ -22,6 +22,10 @@ export const GLYPHS = Object.freeze({
     'M0 0H1.1L2.5 3.7L3.9 0H5L3.05 5H1.95Z'
   ])
 });
+// Other tests the screen can show, in slideshow order, and the number each colour plate carries.
+export const CARDS = Object.freeze(['chartE', 'chartC', 'chartL', 'duo', 'clock', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'contrast', 'worth', 'fix']);
+export const PLATES = Object.freeze({ c1: '48', c2: '9', c3: '34', c4: '4', c5: '68', c6: '27' });
+export const stepCard = (id, dir) => CARDS[(Math.max(0, CARDS.indexOf(id)) + dir + CARDS.length) % CARDS.length];
 export const glyphTurn = (kind, i) => (kind === 'L' ? 0 : i * 90);
 
 // An optotype subtends 5 arc minutes at decimal acuity 1.0, and 5/VA arc minutes at any other level.

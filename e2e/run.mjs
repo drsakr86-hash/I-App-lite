@@ -187,6 +187,18 @@ await session('admin', async ({ page, has, dialogs, nav, step }) => {
     await dlg.getByRole('button', { name: /^سجّل/ }).click();
     if (await cell('os-bcva') !== '0.5' || await cell('od-bcva') !== '—') throw new Error('BCVA left not recorded alone');
   });
+  await step('acuity remote: other tests, slideshow, and back to acuity', async () => {
+    const onCard = c => page.waitForFunction(c => document.querySelector('[data-va-status]')?.dataset.vaStatus === 'ok' && document.querySelector('[data-va-card]')?.dataset.vaCard === c, c, { timeout: 8000 });
+    await dlg.getByRole('button', { name: 'اختبارات أخرى' }).click(); await onCard('chartE');
+    if (await dlg.getByRole('button', { name: /^سجّل/ }).count()) throw new Error('recording offered during another test');
+    await dlg.getByRole('button', { name: 'ألوان 2' }).click(); await onCard('c2');
+    if (await screen.locator('#chart circle').count() < 500) throw new Error('plate not drawn');
+    if (process.env.E2E_SHOT_DIR) await page.screenshot({ path: process.env.E2E_SHOT_DIR + '/cards-panel.png' });
+    await screen.evaluate(() => localStorage.setItem('va_screen_secs', '5')); await screen.reload(); await onCard('c2');
+    await dlg.getByRole('button', { name: 'عرض تلقائي' }).click(); await onCard('chartE'); await onCard('chartC'); // moved on by itself
+    await dlg.getByRole('button', { name: 'قياس الحدة' }).click(); await status('ok');
+    if (await screen.locator('#chart path').count() !== 5) throw new Error('did not return to acuity');
+  });
   await step('acuity remote: no recording once the screen is closed', async () => {
     await screen.close();
     await dlg.getByRole('button', { name: 'غيّر', exact: true }).click(); await status('no');
@@ -198,6 +210,27 @@ await session('admin', async ({ page, has, dialogs, nav, step }) => {
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('iapp_exams') || '[]').some(e => e.visualAcuityL === '0.5'), null, { timeout: 8000 });
     const ex = await page.evaluate(() => JSON.parse(localStorage.getItem('iapp_exams') || '[]').pop());
     if (!ex || ex.ophth.va.od.ucva !== '0.5' || ex.visualAcuityL !== '0.5' || ex.visualAcuityR) throw new Error(JSON.stringify(ex && [ex.ophth, ex.visualAcuityR, ex.visualAcuityL]));
+  });
+});
+
+// ---- slideshow run from the screen itself, without the app ---
+await session('admin', async ({ page, step }) => {
+  await step('acuity screen: slideshow by mouse, pause, keys, menu, every test draws', async () => {
+    await page.setViewportSize({ width: 1600, height: 900 }); await page.goto(BASE + 'va-chart.html');
+    await page.locator('#start').click(); await page.locator('#dist').fill('4');
+    const px = await page.locator('#ruler').evaluate(e => e.getBoundingClientRect().width);
+    await page.locator('#mm').fill(String(Math.round(px / 1.7))); await page.locator('#save').click();
+    for (const id of ['chartE', 'chartC', 'chartL', 'duo', 'clock', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'contrast', 'worth', 'fix']) {
+      await page.locator('#tests').click(); await page.locator(`[data-card=${id}]`).click();
+      if (!(await page.locator('#chart svg > *').count())) throw new Error(id + ' is empty');
+      if (process.env.E2E_SHOT_DIR) { await page.locator('#nav').evaluate(e => e.classList.add('hide')); await page.screenshot({ path: process.env.E2E_SHOT_DIR + '/card-' + id + '.png' }); }
+      await page.keyboard.press('Escape');
+    }
+    await page.locator('#start').click(); await page.mouse.move(300, 300); await page.mouse.move(500, 300);
+    if (process.env.E2E_SHOT_DIR) await page.screenshot({ path: process.env.E2E_SHOT_DIR + '/show.png' });
+    await page.locator('#play').click(); if (!(await page.locator('#play').innerText()).includes('تشغيل')) throw new Error('not paused');
+    await page.keyboard.press('ArrowRight'); if (await page.locator('#chart circle').count() !== 3) throw new Error('right arrow did not go to the last test');
+    await page.locator('#exit').click(); if (!(await page.locator('#idle').isVisible())) throw new Error('exit did not stop');
   });
 });
 

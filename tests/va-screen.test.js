@@ -7,7 +7,7 @@ import { blankOphth } from '../src/modules/patient-file/ophth.js';
 
 const html = fs.readFileSync(new URL('../public/va-chart.html', import.meta.url), 'utf8');
 const core = /\/\*core-start\*\/([\s\S]*?)\/\*core-end\*\//.exec(html)[1];
-const S = new Function(core + ';return {VA_LEVELS,GLYPHS,heightMm,layout,validShow};')();
+const S = new Function(core + ';return {VA_LEVELS,GLYPHS,heightMm,layout,validShow,validCard,CARDS,PLATES,plate,inks,AXIS};')();
 
 test('va screen: the page and the app use the same levels, shapes and size formula', () => {
   assert.deepEqual(S.VA_LEVELS, [...M.VA_LEVELS]);
@@ -73,6 +73,26 @@ test('va screen: recording writes one field, keeps the rest and never mutates', 
 });
 test('va screen: nothing about the patient is sent', () => {
   const src = fs.readFileSync(new URL('../src/components/forms/VaScreenPanel.jsx', import.meta.url), 'utf8');
-  const sent = /const msg = .*?\(\{(.*)\}\);/.exec(src)[1];
+  assert.match(src, /r\.card \? \{ t: 'card', from: me, n: r\.n, card: r\.card, \.\.\.extra \} : optotypes/);
+  const sent = /const optotypes = .*?\(\{(.*)\}\);/.exec(src)[1];
   assert.equal(sent.replace(/\s/g, ''), "t:'show',from:me,n:r.n,va:r.va,kind:r.kind,line:r.line,count:r.count,...extra");
+});
+test('va screen: other tests are the same list in the page and the app; unknown ones are refused', () => {
+  assert.deepEqual(S.CARDS, [...M.CARDS]); assert.deepEqual(S.PLATES, { ...M.PLATES });
+  assert.ok(S.validCard({ t: 'card', card: 'auto' })); assert.ok(S.validCard({ t: 'card', card: 'duo' }));
+  assert.ok(!S.validCard({ t: 'card', card: 'x' })); assert.ok(!S.validCard(null));
+  assert.equal(M.stepCard('fix', 1), 'chartE'); assert.equal(M.stepCard('chartE', -1), 'fix');
+});
+test('va screen: colour plates are full, and the number vanishes for the matching dichromat', () => {
+  const sim = { d: [[0.29275, 0.70725, 0], [0.29275, 0.70725, 0], [-0.02234, 0.02234, 1]], p: [[0.11238, 0.88762, 0], [0.11238, 0.88762, 0], [0.00401, -0.00401, 1]] };
+  const view = (m, c) => m.map(r => r[0] * c[0] + r[1] * c[1] + r[2] * c[2]);
+  const gap = (a, b) => Math.max(...a.map((x, i) => Math.abs(x - b[i])));
+  for (const [id, type] of [['c2', 'd'], ['c3', 'd'], ['c4', 'p'], ['c5', 'p'], ['c6', 'd']]) {
+    const [g, n] = S.inks(id);
+    assert.ok([...g, ...n].every(v => v * 1.45 <= 1 && v > 0), id + ' in gamut');
+    assert.ok(gap(view(sim[type], g), view(sim[type], n)) < 0.001, id); assert.ok(gap(g, n) > 0.14, id);
+  }
+  const [g, n] = S.inks('c1');
+  for (const k of ['d', 'p']) assert.ok(gap(view(sim[k], g), view(sim[k], n)) > 0.2, 'control plate');
+  for (const id of Object.keys(S.PLATES)) { const d = S.plate(id); const on = d.filter(x => x.on).length; assert.ok(d.length > 500 && on > 70, id + ' ' + d.length + '/' + on); }
 });

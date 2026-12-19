@@ -3,7 +3,7 @@ import { C } from '../../modules/theme/index.js';
 import { t, useLang } from '../../modules/i18n/index.js';
 import { inp } from '../../modules/ui/atoms.jsx';
 import {
-  VA_LEVELS, LOW_VISION_VALUES, TESTS, KINDS, GLYPHS, glyphTurn, randomLine, stepVa, cleanCode, isConfirmed, readVa, recordVa
+  VA_LEVELS, LOW_VISION_VALUES, TESTS, KINDS, GLYPHS, glyphTurn, randomLine, stepVa, cleanCode, isConfirmed, readVa, recordVa, CARDS, PLATES, stepCard
 } from '../../modules/va-screen/model.js';
 import { openVaLink } from '../../modules/va-screen/link.js';
 
@@ -68,7 +68,8 @@ function Remote({ code, f, setF, lang, onUnpair }) {
   const seen = useRef(0);
   const reqRef = useRef(req);
   reqRef.current = req;
-  const msg = (r, extra) => ({ t: 'show', from: me, n: r.n, va: r.va, kind: r.kind, line: r.line, count: r.count, ...extra });
+  const msg = (r, extra) => r.card ? { t: 'card', from: me, n: r.n, card: r.card, ...extra } : optotypes(r, extra);
+  const optotypes = (r, extra) => ({ t: 'show', from: me, n: r.n, va: r.va, kind: r.kind, line: r.line, count: r.count, ...extra });
 
   useEffect(() => {
     const started = Date.now();
@@ -83,7 +84,7 @@ function Remote({ code, f, setF, lang, onUnpair }) {
   }, [code]);
   useEffect(() => { if (link.current) link.current.send(msg(req)); }, [req]);
 
-  const change = patch => setReq(r => ({ ...r, line: randomLine(r.line), ...patch, n: r.n + 1 }));
+  const change = patch => setReq(r => ({ ...r, line: randomLine(r.line), card: null, ...patch, n: r.n + 1 }));
   const ok = isConfirmed(st, me, req.n);
   const shown = ok ? st.shown : req.count;
   const busy = !!st && st.from !== me && st.from !== '';
@@ -95,9 +96,26 @@ function Remote({ code, f, setF, lang, onUnpair }) {
   const testName = x => t('va.test.' + x, lang);
   const ends = VA_LEVELS.indexOf(req.va);
 
+  const current = ok && st.card ? st.card : req.card === 'auto' ? CARDS[0] : req.card; // in a slideshow the screen says where it is
   return (
     <div style={{ padding: '0 12px 12px', display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div role="status" data-va-status={ok ? 'ok' : 'no'} style={{ color: status[1], fontSize: 13, fontWeight: 700 }}>{t(status[0], lang, { d: st ? st.dist : '' })}</div>
+      <Seg ariaLabel={t('va.mode', lang)} options={['va', 'cards']} value={req.card ? 'cards' : 'va'} label={m => t('va.mode.' + m, lang)} onPick={m => change({ card: m === 'cards' ? CARDS[0] : null })} />
+      {req.card && <>
+        <div data-va-card={current} style={{ background: C.bg, borderRadius: 10, padding: 12, textAlign: 'center', color: C.text }}>
+          <div style={{ fontSize: 17, fontWeight: 800 }}>{t('va.card.' + current, lang)}</div>
+          <div style={{ color: C.muted, fontSize: 13, lineHeight: 1.8, marginTop: 4 }}>{PLATES[current] ? t('va.plate', lang, { n: PLATES[current] }) : t('va.tip.' + (current.startsWith('chart') ? 'chart' : current), lang)}</div>
+        </div>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <Btn full outline onClick={() => change({ card: stepCard(current, -1) })}>{t('va.prev', lang)}</Btn>
+          <Btn full outline={req.card !== 'auto'} onClick={() => change({ card: req.card === 'auto' ? current : 'auto' })}>{t(req.card === 'auto' ? 'va.stop' : 'va.auto', lang)}</Btn>
+          <Btn full outline onClick={() => change({ card: stepCard(current, 1) })}>{t('va.next', lang)}</Btn>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+          {CARDS.map(c => <button type="button" key={c} aria-pressed={current === c} onClick={() => change({ card: c })} style={{ minHeight: 44, borderRadius: 9, font: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer', border: `1px solid ${current === c ? C.accent : C.border}`, background: current === c ? C.accent + '2a' : 'transparent', color: current === c ? C.accent : C.text }}>{t('va.card.' + c, lang)}</button>)}
+        </div>
+      </>}
+      {!req.card && <>
       <Seg ariaLabel={t('va.eye', lang)} options={['od', 'os']} value={eye} color={C.teal} label={eyeName} onPick={e => { setEye(e); change({}); }} />
       <Seg ariaLabel={t('va.test', lang)} options={TESTS} value={test} label={testName} onPick={setTest} />
       <div style={{ background: '#fff', color: '#000', borderRadius: 10, padding: 12, textAlign: 'center' }}>
@@ -132,6 +150,7 @@ function Remote({ code, f, setF, lang, onUnpair }) {
         <Seg ariaLabel={t('va.kind', lang)} options={KINDS} value={req.kind} label={k => t('va.kind.' + k, lang)} onPick={k => change({ kind: k })} />
         <Seg ariaLabel={t('va.count', lang)} options={[5, 1]} value={req.count} label={k => t('va.count.' + k, lang)} onPick={k => change({ count: k })} />
       </div>
+      </>}
       <button type="button" onClick={onUnpair} style={{ alignSelf: 'flex-start', minHeight: 36, border: 'none', background: 'transparent', color: C.muted, font: 'inherit', fontSize: 12, textDecoration: 'underline', cursor: 'pointer' }}>{t('va.unpair', lang, { c: code })}</button>
     </div>
   );

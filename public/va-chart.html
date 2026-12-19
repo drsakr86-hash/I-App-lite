@@ -10,6 +10,9 @@ body{overflow:hidden}
 .sub{color:#555;font-size:20px;line-height:1.8;max-width:760px}
 #bar{position:fixed;bottom:16px;left:0;right:0;text-align:center}
 button{border:1px solid #777;border-radius:10px;background:#f2f2f2;color:#000;font:inherit;font-size:18px;padding:12px 20px;margin:4px;cursor:pointer}
+#bar{z-index:2}
+#menu{position:fixed;top:0;left:0;right:0;bottom:0;background:#fff;overflow:auto;padding:24px;text-align:center;z-index:3}#menu h1{font-size:26px}#menu button{min-width:210px;min-height:64px}
+#nav{position:fixed;bottom:12px;left:0;right:0;text-align:center;z-index:2}#nav button{box-shadow:0 2px 8px rgba(0,0,0,.35)}
 button.main{background:#0b5f6a;border-color:#0b5f6a;color:#fff}
 button:focus,input:focus{outline:4px solid #f0a500}
 #setup{position:fixed;top:0;left:0;right:0;bottom:0;background:#fff;overflow:auto;padding:24px}
@@ -31,7 +34,9 @@ button:focus,input:focus{outline:4px solid #f0a500}
   <div class="sub">اكتب الرقم في «شاشة قياس النظر» داخل شيت الكشف</div>
   <div class="sub" id="info"></div>
 </div>
-<div id="bar"><button id="full">ملء الشاشة</button><button id="settings">ضبط المسافة والمقاس</button></div>
+<div id="nav" class="hide"><button id="prev">السابق</button><button id="play" class="main"></button><button id="next">التالي</button><button id="secs"></button><button id="list">الاختبارات</button><button id="exit">إنهاء</button></div>
+<div id="menu" class="hide"><h1>اختر الاختبار</h1><div id="items"></div><p><button id="closemenu">رجوع</button></p></div>
+<div id="bar"><button id="start" class="main">▶ تشغيل العرض</button><button id="tests">الاختبارات</button><button id="full">ملء الشاشة</button><button id="settings">ضبط المسافة والمقاس</button></div>
 <div id="setup" class="hide"><div class="in">
   <h1>ضبط الشاشة (مرة واحدة)</h1>
   <button id="full2">ملء الشاشة أولاً</button>
@@ -69,6 +74,48 @@ function validShow(m){
   for(var i=0;i<5;i++)if([0,1,2,3].indexOf(m.line[i])<0)return false;
   return true;
 }
+// Other tests, in slideshow order. Colour plates c1..c6 are our own generated dot plates (number = what normal vision reads).
+var CARDS=['chartE','chartC','chartL','duo','clock','c1','c2','c3','c4','c5','c6','contrast','worth','fix'];
+var PLATES={c1:'48',c2:'9',c3:'34',c4:'4',c5:'68',c6:'27'};
+function validCard(m){return !!m&&m.t==='card'&&(m.card==='auto'||CARDS.indexOf(m.card)>=0);}
+function rng(seed){return function(){seed=(seed*1103515245+12345)%2147483648;return seed/2147483648;};}
+function arc(cx,cy,r,a,b){var o=[],n=18;for(var i=0;i<=n;i++){var t=(a+(b-a)*i/n)*Math.PI/180;o.push([cx+r*Math.cos(t),cy+r*Math.sin(t)]);}return o;}
+var DIGITS={
+  2:[arc(0.3,0.28,0.28,180,400).concat([[0,1],[0.6,1]])],3:[arc(0.3,0.26,0.26,200,450),arc(0.3,0.74,0.26,270,520)],
+  4:[[[0.48,1],[0.48,0],[-0.04,0.7],[0.64,0.7]]],6:[[[0.5,0],[0.06,0.55]],arc(0.3,0.7,0.3,0,360)],7:[[[0,0],[0.6,0],[0.2,1]]],
+  8:[arc(0.3,0.25,0.25,0,360),arc(0.3,0.74,0.28,0,360)],9:[arc(0.3,0.3,0.3,0,360),[[0.58,0.4],[0.2,1]]]
+};
+function segDist(x,y,a,b){var dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy,t=l?((x-a[0])*dx+(y-a[1])*dy)/l:0;t=Math.max(0,Math.min(1,t));dx=x-a[0]-t*dx;dy=y-a[1]-t*dy;return Math.sqrt(dx*dx+dy*dy);}
+// x,y in the unit circle of the plate: is this point on the number?
+function onNumber(txt,x,y){
+  var h=txt.length>1?1.0:1.25,w=0.6*h,gap=0.26*h,total=txt.length*w+(txt.length-1)*gap;
+  for(var i=0;i<txt.length;i++){
+    var u=(x+total/2-i*(w+gap))/h,v=(y+h/2)/h,ls=DIGITS[txt.charAt(i)];
+    for(var j=0;j<ls.length;j++)for(var k=1;k<ls[j].length;k++)if(segDist(u,v,ls[j][k-1],ls[j][k])<0.095)return true;
+  }
+  return false;
+}
+// Linear-light colours. The number differs from the ground only along the red-green confusion direction (d = deutan, p = protan, Vienot 1999),
+// and every dot has a random brightness, so without red-green vision the number has no edge to follow. c1 is the control plate everyone reads.
+var AXIS={d:[0.70725,-0.29275,0.02234],p:[0.88762,-0.11238,-0.00401]};
+var INKS={c1:[[0.5,0.45,0.3],[0.05,0.1,0.35]],c2:['d',0.3],c3:['d',0.26],c4:['p',0.28],c5:['p',0.24],c6:['d',0.22]};
+function inks(id){
+  var k=INKS[id],g=[0.2,0.32,0.1];
+  if(typeof k[0]!=='string')return k;
+  var a=AXIS[k[0]];return [g,[g[0]+k[1]*a[0],g[1]+k[1]*a[1],g[2]+k[1]*a[2]]];
+}
+function hex(c,m){var s='#';for(var i=0;i<3;i++){var v=Math.max(0,Math.min(1,c[i]*m));v=v<=0.0031308?v*12.92:1.055*Math.pow(v,1/2.4)-0.055;v=Math.round(v*255);s+=(v<16?'0':'')+v.toString(16);}return s;}
+var plateCache={};
+function plate(id){
+  if(plateCache[id])return plateCache[id];
+  var r=rng(id.charCodeAt(1)*7919),dots=[],two=inks(id),sizes=[0.036,0.03,0.024,0.018,0.013];
+  for(var s=0;s<sizes.length;s++)for(var t=0;t<1500+s*900;t++){
+    var x=r()*2-1,y=r()*2-1,q=sizes[s]*(0.88+0.24*r()),ok=Math.sqrt(x*x+y*y)+q<1;
+    for(var i=0;ok&&i<dots.length;i++){var a=dots[i].x-x,b=dots[i].y-y,m=dots[i].r+q+0.005;if(a*a+b*b<m*m)ok=false;}
+    if(ok){var on=onNumber(PLATES[id],x,y);dots.push({x:x,y:y,r:q,on:on,c:hex(two[on?1:0],0.7+0.75*r())});}
+  }
+  return (plateCache[id]=dots);
+}
 /*core-end*/
 
 function get(k){try{return localStorage.getItem(k);}catch(e){return null;}}
@@ -83,47 +130,108 @@ var cfg=null;
 try{cfg=JSON.parse(get('va_screen_cfg')||'null');}catch(e){cfg=null;}
 function calibrated(){return !!(cfg&&cfg.dist>=1&&cfg.dist<=8&&cfg.ppm>0&&cfg.key===displayKey());}
 
-var req=null,lay=null,lastRemote=0,links=[];
+var req=null,lay=null,lastRemote=0,links=[],secs=Number(get('va_screen_secs'))||15,timer=null;
 function status(){
   var on=calibrated()&&setupHidden();
-  return {t:'st',from:req?req.from:'',n:req?req.n:0,shown:on&&lay?lay.shown:0,fine:!!(lay&&lay.fine),dist:cfg?cfg.dist:0,cal:on};
+  return {t:'st',from:req?req.from:'',n:req?req.n:0,shown:on&&lay?lay.shown:0,fine:!!(lay&&lay.fine),dist:cfg?cfg.dist:0,cal:on,card:req&&req.card||'',auto:!!(req&&req.auto)};
 }
 function tell(){var s=status();for(var i=0;i<links.length;i++)links[i](s);}
 function setupHidden(){return $('setup').classList.contains('hide');}
+
+var NS='http://www.w3.org/2000/svg';
+function el(svg,tag,attrs,text){var e=document.createElementNS(NS,tag);for(var k in attrs)e.setAttribute(k,attrs[k]);if(text!=null)e.textContent=text;svg.appendChild(e);return e;}
+function glyph(svg,kind,s,x,y,h,fill){
+  el(svg,'path',{d:GLYPHS[kind][s],'fill-rule':'evenodd',fill:fill,transform:'translate('+x+' '+y+') scale('+h/5+') rotate('+(kind==='L'?0:s*90)+' 2.5 2.5)'});
+}
+function newRows(){var a=[];for(var i=0;i<VA_LEVELS.length;i++)a.push(randomLine());return a;}
+function mmPx(va){return heightMm(cfg.dist,va)*cfg.ppm;}
+function degPx(d){return 2*cfg.dist*1000*Math.tan(d/2*Math.PI/180)*cfg.ppm;}
+// Rows of optotypes at their exact sizes, biggest first; the biggest rows are dropped when the screen is too small for them.
+function rowsIn(svg,kind,levels,rows,x,w,H,label){
+  var gap=H*0.022,use=levels.slice(0),tot;
+  do{tot=0;for(var i=0;i<use.length;i++)tot+=mmPx(use[i])+gap*(1+0.25*i);if(tot<=H*0.95)break;use.shift();}while(use.length);
+  var y=(H-tot)/2+gap/2;
+  for(i=0;i<use.length;i++){
+    var h=mmPx(use[i]),idx=VA_LEVELS.indexOf(use[i]),want=label?Math.min(5,idx+1):3,n=Math.min(want,Math.floor(((w*0.86)/h+1)/2)),x0=x+(w-h*(2*n-1))/2;
+    for(var j=0;j<n;j++)glyph(svg,kind,rows[idx][j],x0+j*2*h,y,h,'#000');
+    if(label)el(svg,'text',{x:x+w*0.96,y:y+h/2+H*0.009,'font-size':H*0.022,fill:'#8a8a8a','text-anchor':'middle',direction:'ltr'},use[i]);
+    y+=h+gap*(1+0.25*i);
+  }
+}
+function drawCard(svg,r,W,H){
+  var id=r.card,i,cx=W/2,cy=H/2;
+  if(id==='chartE'||id==='chartC'||id==='chartL')rowsIn(svg,id.charAt(5),VA_LEVELS,r.rows,0,W,H,true);
+  else if(id==='duo'){ // same luminance on both sides
+    el(svg,'rect',{x:0,y:0,width:cx,height:H,fill:'#ff0000'});el(svg,'rect',{x:cx,y:0,width:cx,height:H,fill:'#009500'});
+    var lv=['0.3','0.5','0.7','1.00'];rowsIn(svg,'L',lv,r.rows,0,cx,H,false);rowsIn(svg,'L',lv,r.rows,cx,cx,H,false);
+  }else if(id==='clock'){
+    var R=Math.min(W,H)*0.4,sw=Math.max(2,mmPx('0.4')/5);
+    for(i=0;i<12;i++){
+      var g=el(svg,'g',{transform:'translate('+cx+' '+cy+') rotate('+i*30+')'});
+      for(var k=-1;k<=1;k++)el(g,'line',{x1:k*2*sw,x2:k*2*sw,y1:-R*0.3,y2:-R,stroke:'#000','stroke-width':sw});
+      var a=i*Math.PI/6;el(svg,'text',{x:cx+Math.sin(a)*R*1.13,y:cy-Math.cos(a)*R*1.13+H*0.016,'font-size':H*0.045,'font-weight':700,'text-anchor':'middle'},i||12);
+    }
+  }else if(PLATES[id]){
+    var P=Math.min(W,H)*0.46,ds=plate(id);
+    for(i=0;i<ds.length;i++)el(svg,'circle',{cx:cx+ds[i].x*P,cy:cy+ds[i].y*P,r:ds[i].r*P,fill:ds[i].c});
+  }else if(id==='contrast'){
+    var con=[1,0.5,0.25,0.125,0.063,0.032,0.016,0.008],h=Math.min(mmPx('0.1'),H*0.26,W/9);
+    for(i=0;i<8;i++){
+      var col=i%4,row=i<4?0:1,x=cx+(col-1.5)*2*h-h/2,y=cy+(row?0.45*h:-1.55*h);
+      glyph(svg,'L',r.rows[row][col],x,y,h,hex([1,1,1],1-con[i]));
+      el(svg,'text',{x:x+h/2,y:y+h*1.28,'font-size':H*0.02,fill:'#8a8a8a','text-anchor':'middle',direction:'ltr'},con[i]*100+'%');
+    }
+  }else if(id==='worth'){
+    el(svg,'rect',{x:0,y:0,width:W,height:H,fill:'#000'});
+    var o=degPx(0.8),q=degPx(0.25);
+    el(svg,'circle',{cx:cx,cy:cy-o,r:q,fill:'#ff0000'});el(svg,'circle',{cx:cx-o,cy:cy,r:q,fill:'#00ff00'});
+    el(svg,'circle',{cx:cx+o,cy:cy,r:q,fill:'#00ff00'});el(svg,'circle',{cx:cx,cy:cy+o,r:q,fill:'#fff'});
+  }else if(id==='fix'){
+    var f=degPx(0.5);
+    el(svg,'circle',{cx:cx,cy:cy,r:f,fill:'#000'});el(svg,'circle',{cx:cx,cy:cy,r:f*0.66,fill:'#fff'});el(svg,'circle',{cx:cx,cy:cy,r:f*0.3,fill:'#d00000'});
+  }
+}
 
 function render(){
   var on=calibrated(),showing=!!req&&on;
   $('idle').classList.toggle('hide',showing);$('chart').classList.toggle('hide',!showing);$('bar').classList.toggle('hide',showing);
   $('info').textContent=on?'المسافة '+cfg.dist+' متر'+(cfg.mirror?' · عبر مرآة':''):'اضبط المسافة والمقاس أولاً حتى تعمل الشاشة';
   var c=$('chart');c.textContent='';lay=null;
+  clearTimeout(timer);
+  if(!showing||!req.card)$('nav').classList.add('hide');
   if(!showing)return;
   var W=window.innerWidth,H=window.innerHeight;
+  var svg=document.createElementNS(NS,'svg');
+  svg.setAttribute('viewBox','0 0 '+W+' '+H);
+  if(cfg.mirror)svg.style.transform='scaleX(-1)'; // the mirror turns it back, so the patient sees what the doctor's panel shows
+  if(req.card){
+    drawCard(svg,req,W,H);lay={shown:1,fine:true};c.appendChild(svg);
+    if(req.auto)timer=setTimeout(function(){req.card=CARDS[(CARDS.indexOf(req.card)+1)%CARDS.length];req.rows=newRows();render();tell();},secs*1000);
+    return;
+  }
   lay=layout(req,cfg,W,H,window.devicePixelRatio||1);
   if(!lay.shown)return;
-  var ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
-  svg.setAttribute('viewBox','0 0 '+W+' '+H);
-  var k=lay.h/5,x0=(W-lay.h*(2*lay.shown-1))/2,y=(H-lay.h)/2;
+  var x0=(W-lay.h*(2*lay.shown-1))/2,y=(H-lay.h)/2;
   for(var i=0;i<lay.shown;i++){
-    var p=document.createElementNS(ns,'path'),s=req.line[i],turn=req.kind==='L'?0:s*90;
-    p.setAttribute('d',GLYPHS[req.kind][s]);p.setAttribute('fill-rule','evenodd');p.setAttribute('fill','#000');
-    p.setAttribute('transform','translate('+(x0+i*2*lay.h)+' '+y+') scale('+k+') rotate('+turn+' 2.5 2.5)');
-    svg.appendChild(p);
+    glyph(svg,req.kind,req.line[i],x0+i*2*lay.h,y,lay.h,'#000');
   }
-  if(cfg.mirror)svg.style.transform='scaleX(-1)'; // the mirror turns it back, so the patient sees what the doctor's panel shows
   c.appendChild(svg);
 }
 
 function receive(m){
   if(!m)return;
   if(m.t==='blank'){if(req&&req.from===m.from){req=null;render();}return;}
-  if(!validShow(m))return;
+  var isCard=validCard(m);
+  if(!isCard&&!validShow(m))return;
   lastRemote=Date.now();
   // k = periodic repeat: it never takes the screen from the device that is using it
   var mine=!req||req.from===m.from;
   if(mine?(!req||m.n>=req.n):!m.k){
     var same=req&&req.from===m.from&&req.n===m.n;
-    req={from:String(m.from),n:m.n,va:m.va,kind:m.kind,line:m.line.slice(0),count:m.count};
-    if(!same)render();
+    if(same){tell();return;}
+    if(isCard)req={from:String(m.from),n:m.n,card:m.card==='auto'?CARDS[0]:m.card,auto:m.card==='auto',rows:newRows()};
+    else req={from:String(m.from),n:m.n,va:m.va,kind:m.kind,line:m.line.slice(0),count:m.count};
+    $('menu').classList.add('hide');render();
   }
   tell();
 }
@@ -180,13 +288,45 @@ window.addEventListener('resize',function(){if(!setupHidden()){drawRuler();showC
 
 // Tap during a test: the buttons come back for a few seconds.
 var barTimer=null;
-$('chart').onclick=function(){$('bar').classList.remove('hide');clearTimeout(barTimer);barTimer=setTimeout(function(){if(req&&calibrated())$('bar').classList.add('hide');},5000);};
+function wakeBar(){
+  if(!req||!req.card||!calibrated())return;
+  $('nav').classList.remove('hide');$('chart').style.cursor='';clearTimeout(barTimer);
+  barTimer=setTimeout(function(){$('nav').classList.add('hide');$('chart').style.cursor='none';},3500);
+}
+document.addEventListener('mousemove',wakeBar);
+$('chart').onclick=function(){if(req&&req.card){wakeBar();return;}$('bar').classList.remove('hide');clearTimeout(barTimer);barTimer=setTimeout(function(){if(req&&calibrated())$('bar').classList.add('hide');},5000);};
 
+// ── Slideshow and single tests, run from the screen itself (mouse, or a TV remote) ──
+function openCard(id,auto){
+  if(!calibrated()){openSetup();return;}
+  $('menu').classList.add('hide');
+  req={from:'local',n:0,card:id,auto:auto,rows:newRows()};render();labels();wakeBar();tell();
+}
+function labels(){$('play').textContent=req&&req.auto?'⏸ إيقاف مؤقت':'▶ تشغيل تلقائي';$('secs').textContent='كل '+secs+' ثانية';}
+function go(d){openCard(CARDS[(CARDS.indexOf(req.card)+d+CARDS.length)%CARDS.length],req.auto);}
+function stop(){req=null;render();tell();}
+var NAMES={chartE:'لوحة E كاملة',chartC:'لوحة C كاملة',chartL:'لوحة حروف كاملة',duo:'أحمر / أخضر',clock:'ساعة الاستجماتيزم',c1:'ألوان ١ (تجريبية)',c2:'ألوان ٢',c3:'ألوان ٣',c4:'ألوان ٤',c5:'ألوان ٥',c6:'ألوان ٦',contrast:'حساسية التباين',worth:'النقاط الأربع Worth',fix:'نقطة تثبيت'};
+for(var ci=0;ci<CARDS.length;ci++)(function(id){var b=document.createElement('button');b.textContent=NAMES[id];b.setAttribute('data-card',id);b.onclick=function(){openCard(id,false);};$('items').appendChild(b);})(CARDS[ci]);
+$('start').onclick=function(){if(calibrated())full();openCard(CARDS[0],true);};
+$('tests').onclick=$('list').onclick=function(){if(!calibrated()){openSetup();return;}$('menu').classList.remove('hide');};
+$('closemenu').onclick=function(){$('menu').classList.add('hide');};
+$('prev').onclick=function(){go(-1);};$('next').onclick=function(){go(1);};$('exit').onclick=stop;
+$('play').onclick=function(){openCard(req.card,!req.auto);};
+$('secs').onclick=function(){var o=[5,10,15,30,60],i=o.indexOf(secs);secs=o[(i+1)%o.length];put('va_screen_secs',String(secs));openCard(req.card,req.auto);};
 // Without the app: arrows change the size and Enter/Space changes the letters (ignored while the exam form is in control).
-function randomLine(){var a=[],l=req?req.line[0]:-1;while(a.length<5){var x=Math.floor(Math.random()*4);if(x===l)x=(x+1)%4;a.push(x);l=x;}return a;}
+function randomLine(){var a=[],l=req&&req.line?req.line[0]:-1;while(a.length<5){var x=Math.floor(Math.random()*4);if(x===l)x=(x+1)%4;a.push(x);l=x;}return a;}
 document.addEventListener('keydown',function(e){
   if(!setupHidden()){if(e.key==='Escape')closeSetup();return;}
+  if(!$('menu').classList.contains('hide')){if(e.key==='Escape')$('menu').classList.add('hide');return;}
+  if(req&&req.card&&req.from==='local'){ // the page is right-to-left: left = next
+    if(e.key==='Escape')stop();
+    else if(e.key==='ArrowLeft')go(1);else if(e.key==='ArrowRight')go(-1);
+    else if(e.key===' '&&!(e.target&&e.target.tagName==='BUTTON')){e.preventDefault();$('play').onclick();}
+    else wakeBar();
+    return;
+  }
   if(Date.now()-lastRemote<15000||!calibrated()||(e.target&&e.target.tagName==='BUTTON'))return;
+  if(req&&req.card)req=null;
   var i=req?VA_LEVELS.indexOf(req.va):0;
   if(e.key==='ArrowUp')i=req?Math.max(0,i-1):0;else if(e.key==='ArrowDown')i=req?Math.min(VA_LEVELS.length-1,i+1):0;
   else if(e.key==='Escape'){req=null;render();return;}
