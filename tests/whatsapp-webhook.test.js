@@ -53,11 +53,21 @@ test('events for another phone number id are ignored', async () => {
   assert.equal((await post(raw, st)).status, 200); assert.equal(st.msgs.length, 0);
 });
 
-test('non-text messages are stored as kind=other without a body; reactions are skipped', async () => {
+test('non-text messages are stored as kind=other with a short label (no media ids); reactions are skipped', async () => {
   const st = fakeStore();
   const v = { contacts: [], messages: [{ id: 'i1', from: '201000000001', timestamp: '1768471200', type: 'image', image: { id: 'x' } }, { id: 'r1', from: '201000000001', timestamp: '1768471200', type: 'reaction', reaction: { emoji: '👍' } }] };
   await post(payload(v), st);
-  assert.equal(st.msgs.length, 1); assert.equal(st.msgs[0].kind, 'other'); assert.equal(st.msgs[0].body, null);
+  assert.equal(st.msgs.length, 1); assert.equal(st.msgs[0].kind, 'other'); assert.equal(st.msgs[0].body, '[صورة]'); assert.ok(!JSON.stringify(st.msgs[0]).includes('"x"'));
+});
+
+test('non-text labels: voice note, document with caption, unsupported', async () => {
+  const st = fakeStore();
+  const v = { contacts: [], messages: [
+    { id: 'a1', from: '201000000001', timestamp: '1768471200', type: 'audio', audio: { id: 'a', voice: true } },
+    { id: 'd1', from: '201000000001', timestamp: '1768471200', type: 'document', document: { id: 'd', filename: 'x.pdf', caption: 'تحليل' } },
+    { id: 'u1', from: '201000000001', timestamp: '1768471200', type: 'unsupported', errors: [{ code: 131051 }] }] };
+  await post(payload(v), st);
+  assert.deepEqual(st.msgs.map(m => [m.kind, m.body]), [['other', '[رسالة صوتية]'], ['other', '[ملف: x.pdf] تحليل'], ['other', '[رسالة غير مدعومة من واتساب]']]);
 });
 
 test('status updates are recorded, with the Meta error code on failures', async () => {

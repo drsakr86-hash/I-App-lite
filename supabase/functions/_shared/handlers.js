@@ -24,6 +24,21 @@ const textOf = m => {
   if (m.type === 'interactive') return m.interactive && ((m.interactive.button_reply && m.interactive.button_reply.title) || (m.interactive.list_reply && m.interactive.list_reply.title));
   return null;
 };
+// Short human label for a non-text message (kind stays 'other', so the assistant still hands it to staff). Shape only: never media ids or links.
+const otherLabel = m => {
+  const t = m && m.type, cap = x => (x && x.caption ? ' ' + String(x.caption) : '');
+  let l;
+  if (t === 'image') l = '[صورة]' + cap(m.image);
+  else if (t === 'audio') l = m.audio && m.audio.voice ? '[رسالة صوتية]' : '[ملف صوتي]';
+  else if (t === 'video') l = '[فيديو]' + cap(m.video);
+  else if (t === 'document') l = '[ملف' + (m.document && m.document.filename ? ': ' + String(m.document.filename) : '') + ']' + cap(m.document);
+  else if (t === 'sticker') l = '[ستيكر]';
+  else if (t === 'location') l = '[موقع' + (m.location && m.location.name ? ': ' + String(m.location.name) : '') + ']';
+  else if (t === 'contacts') l = '[جهة اتصال]';
+  else if (t === 'unsupported') l = '[رسالة غير مدعومة من واتساب]';
+  else l = '[رسالة غير نصية' + (t ? ': ' + String(t).slice(0, 20) : '') + ']';
+  return sanitizeIncoming(l, 500);
+};
 const tsOf = s => { const n = Number(s); return Number.isFinite(n) && n > 0 ? new Date(n * 1000).toISOString() : new Date().toISOString(); };
 
 export async function handleWebhook({ rawBody, signature, env, store, kickWorker, log = () => {} }) {
@@ -53,7 +68,7 @@ export async function handleWebhook({ rawBody, signature, env, store, kickWorker
           }
           if (!m.from) m.from = from;
           const body = textOf(m);
-          const r = await store.ingestInbound({ waId: String(m.from), name: names[String(m.from)], wamid: m.id, kind: body ? 'text' : 'other', body: body ? sanitizeIncoming(body, 4000) : null, ts: tsOf(m.timestamp) });
+          const r = await store.ingestInbound({ waId: String(m.from), name: names[String(m.from)], wamid: m.id, kind: body ? 'text' : 'other', body: body ? sanitizeIncoming(body, 4000) : otherLabel(m), ts: tsOf(m.timestamp) });
           if (r && r.duplicate) continue;
           fresh++;
           if (body && isOptOut(body)) {      // opt-out is honoured here, independent of the AI/human state of the conversation
@@ -70,7 +85,7 @@ export async function handleWebhook({ rawBody, signature, env, store, kickWorker
       } else if (ch.field === 'smb_message_echoes') {
         for (const m of (v.message_echoes || [])) {
           if (!m || !m.id || !m.to) continue;
-          await store.ingestEcho({ to: String(m.to), wamid: m.id, kind: textOf(m) ? 'text' : 'other', body: textOf(m) ? sanitizeIncoming(textOf(m), 4000) : null, ts: tsOf(m.timestamp) });
+          await store.ingestEcho({ to: String(m.to), wamid: m.id, kind: textOf(m) ? 'text' : 'other', body: textOf(m) ? sanitizeIncoming(textOf(m), 4000) : otherLabel(m), ts: tsOf(m.timestamp) });
         }
       } else if (ch.field === 'account_update' || ch.field === 'phone_number_quality_update' || ch.field === 'message_template_status_update') {
         log('webhook_account_event', { field: ch.field, event: v.event || v.current_limit || null });
