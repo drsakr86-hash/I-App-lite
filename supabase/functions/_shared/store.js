@@ -52,6 +52,7 @@ export function createStore(sb) {
     pushDrop: ids => rpc('wa_push_drop', { p_ids: ids }),
     audit: (actor, action, conv, detail) => rpc('wa_audit_add', { p_actor: actor, p_action: action, p_conv: conv, p_apt: null, p_detail: detail || null }),
     ingestInbound: m => rpc('wa_ingest_inbound', { p_wa_id: m.waId, p_profile_name: m.name || null, p_wamid: m.wamid, p_kind: m.kind, p_body: m.body || null, p_ts: m.ts }),
+    recordAdTouch: t => rpc('mkt_record_ad_touch', { p_conv: t.conv, p_wamid: t.wamid, p_source_type: t.sourceType || null, p_source_id: t.sourceId, p_headline: t.headline || null, p_ts: t.ts }),   // docs/sql/marketing-attribution.sql
     ingestEcho: m => rpc('wa_ingest_echo', { p_to_wa_id: m.to, p_wamid: m.wamid, p_kind: m.kind, p_body: m.body || null, p_ts: m.ts }),
     // Messenger / Instagram (docs/sql/messenger-channels.sql)
     ingestInboundCh: m => rpc('wa_ingest_inbound_ch', { p_channel: m.channel, p_ext_id: m.extId, p_profile_name: m.name || null, p_mid: m.mid, p_kind: m.kind, p_body: m.body || null, p_ts: m.ts }),

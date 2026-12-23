@@ -116,3 +116,19 @@ test('a message without `from` is taken from the single contact, and anything sk
   const sk = logs.find(l => l[0] === 'webhook_message_skipped'); assert.ok(sk);
   assert.doesNotMatch(JSON.stringify(sk), /سري|123/);
 });
+
+test('a message from a WhatsApp ad records the ad id once; plain messages record nothing', async () => {
+  const st = fakeStore(); const touches = []; st.recordAdTouch = async t => { touches.push(t); };
+  const v = msg('ad1', 'عايز احجز'); v.messages[0].referral = { source_type: 'ad', source_id: '120', headline: 'احجز', source_url: 'https://fb.me/x', ctwa_clid: 'SECRETCLID' };
+  await post(payload(v), st); await post(payload(v), st);
+  await post(payload(msg('p1', 'مرحبا', '201000000002')), st);
+  assert.equal(touches.length, 1); assert.equal(touches[0].sourceId, '120'); assert.equal(touches[0].wamid, 'ad1');
+  assert.ok(!JSON.stringify(touches).includes('SECRETCLID'));
+});
+
+test('a failure while recording the ad id never loses the patient message', async () => {
+  const st = fakeStore(); st.recordAdTouch = async () => { throw new Error('db'); };
+  const v = msg('ad2', 'مرحبا'); v.messages[0].referral = { source_type: 'ad', source_id: '120' };
+  const r = await post(payload(v), st);
+  assert.equal(r.status, 200); assert.equal(r.body.received, 1); assert.equal(st.msgs.length, 1);
+});

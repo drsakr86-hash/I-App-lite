@@ -71,6 +71,11 @@ export async function handleWebhook({ rawBody, signature, env, store, kickWorker
           const r = await store.ingestInbound({ waId: String(m.from), name: names[String(m.from)], wamid: m.id, kind: body ? 'text' : 'other', body: body ? sanitizeIncoming(body, 4000) : otherLabel(m), ts: tsOf(m.timestamp) });
           if (r && r.duplicate) continue;
           fresh++;
+          const ad = m.referral;           // sent by Meta on the first message after a tap on a WhatsApp ad: keep the ad id, never let it break the chat
+          if (ad && ad.source_id && store.recordAdTouch) {
+            try { await store.recordAdTouch({ conv: r.conversation_id, wamid: m.id, sourceType: ad.source_type, sourceId: String(ad.source_id), headline: ad.headline, ts: tsOf(m.timestamp) }); }
+            catch (e) { log('webhook_ad_touch_error', { err: String(e && e.message || e).slice(0, 160) }); }
+          }
           if (body && isOptOut(body)) {      // opt-out is honoured here, independent of the AI/human state of the conversation
             await store.setConsent(String(m.from), null, true, 'chat');
             await store.enqueueText({ conv: r.conversation_id, sender: 'system', purpose: 'reply', body: 'تم إيقاف رسائل التذكير. لو احتجت حاجة تقدر تكلمنا في أي وقت.', idem: 'optout:' + m.id });
