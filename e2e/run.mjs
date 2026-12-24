@@ -255,7 +255,7 @@ await session('secretary', async ({ page, has, dialogs, back, step }) => {
     if (await page.evaluate(() => localStorage.getItem('iapp_my_site')) !== 'دمنهور') throw new Error('site not remembered');
   });
   await step('logout asks first; Escape cancels', async () => {
-    await page.locator('button[aria-label]').filter({ hasText: '⏻' }).click();
+    await page.locator('button[aria-label="تسجيل الخروج"]').first().click();
     await has('تسجيل الخروج'); await dialogs(1); // the offline check-in above is still pending, so the question names it
     await page.keyboard.press('Escape'); await dialogs(0);
   });

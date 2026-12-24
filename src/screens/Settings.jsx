@@ -19,6 +19,7 @@ import { getUsers } from '../modules/auth/staff-login.js';
 import { notify } from '../modules/ui/dialogs.js';
 import { friendlyError } from '../modules/errors/friendly.js';
 import { pushStaffRole, removeStaffRole } from '../modules/settings/staff-sync.js';
+import LineIcon from '../components/LineIcon.jsx';
 
 export default function Settings({
   patients, appointments, prescriptions, exams, visits, doctors, setDoctors, prices, setPrices,
@@ -356,7 +357,7 @@ export default function Settings({
 
       {onLogout && (
         <div onClick={onLogout} style={rowCard}>
-          <div style={rowIcon(C.danger + '33')}>⏻</div>
+          <div style={{ ...rowIcon(C.danger + '33'), color: C.danger }}><LineIcon name="power" /></div>
           <div style={{ flex: 1 }}>
             <div style={{ color: C.text, fontSize: 13 }}>{t('g4.settings.logout', lang)}</div>
           </div>

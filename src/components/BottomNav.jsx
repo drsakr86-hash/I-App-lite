@@ -6,12 +6,14 @@ import { C } from '../modules/theme/index.js';
 import { XRAY_ICON } from '../modules/ui/atoms.jsx';
 import { primaryNavItems, moreNavItems, isMoreActive, MORE_ID } from './bottomnav-model.js';
 import { ThemeToggle, LangToggle } from './common.jsx';
+import LineIcon from './LineIcon.jsx';
 import { t, useLang } from '../modules/i18n/index.js';
 import { useBackClose } from '../hooks/use-back.js';
 
 const NAV_HEIGHT = 64;
 
 function NavIcon({ item, on }) {
+  if (item.icon === 'grid') return <LineIcon name="grid" size={24} />;
   return item.icon === 'xray' ? (
     <img
       src={XRAY_ICON}
@@ -35,7 +37,8 @@ function NavButton({ icon, label, on, onClick, ariaExpanded }) {
       }}
     >
       <div style={{
-        fontSize: 20,
+        fontSize: 20, minHeight: 27, display: 'flex', alignItems: 'center',
+        color: on ? C.accent : C.text, // for the line icons; emoji keep their own colours
         filter: on ? `drop-shadow(0 0 6px ${C.accent})` : 'none',
         transform: on ? 'scale(1.2)' : 'scale(1)',
         transition: 'all 0.2s'
@@ -151,7 +154,7 @@ export default function BottomNav({ active, setActive, role }) {
         ))}
         <NavButton
           key={MORE_ID}
-          icon="☰"
+          icon={<LineIcon name="menu" size={24} />}
           label={t('g3.nav.more', lang)}
           on={moreOn || open}
           ariaExpanded={open}

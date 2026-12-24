@@ -23,6 +23,7 @@ import { loadCollectionState, submitCollection, collectionSnapshot, selectableAc
 import { waOpen, waReminderText } from "../modules/notifications/index.js";
 import WaitingRoom from "./WaitingRoom.jsx";
 import BrandMark from "../components/BrandMark.jsx";
+import LineIcon from "../components/LineIcon.jsx";
 import { t, useLang, dirOf } from "../modules/i18n/index.js";
 import LogoutConfirm from "../components/LogoutConfirm.jsx";
 import { useTabHistory } from "../hooks/use-back.js";
@@ -373,7 +374,7 @@ export default function SecretaryApp() {
           <button onClick={() => setModal("add")} style={{ background: `linear-gradient(135deg,${C.accent},${C.teal})`, border: "none", borderRadius: 10, padding: "8px 12px", color: C.bg, fontWeight: 700, fontSize: 12, cursor: "pointer", fontFamily: "inherit" }}>{t("g5.sec.new", lang)}</button>
           <ThemeToggle />
           <button onClick={loadData} title={t("g5.sec.refresh", lang)} aria-label={t("g5.sec.refresh", lang)} style={{ background: "transparent", border: "1px solid " + C.border, borderRadius: 10, padding: "8px 10px", color: C.muted, fontSize: 14, cursor: "pointer" }}>🔄</button>
-          <button onClick={() => setAskLogout(true)} title={t("g5.sec.logout", lang)} aria-label={t("g5.sec.logout", lang)} style={{ background: "transparent", border: "1px solid " + C.border, borderRadius: 10, padding: "8px 10px", color: C.danger, fontSize: 14, cursor: "pointer" }}>⏻</button>
+          <button onClick={() => setAskLogout(true)} title={t("g5.sec.logout", lang)} aria-label={t("g5.sec.logout", lang)} style={{ background: "transparent", border: "1px solid " + C.border, borderRadius: 10, padding: "8px 10px", color: C.danger, fontSize: 14, cursor: "pointer" }}><LineIcon name="power" size={16} /></button>
         </div>
       </div>
 

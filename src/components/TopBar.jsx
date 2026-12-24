@@ -9,6 +9,7 @@ import { useSyncStatus, dirtyKeys, syncKeyLabel, flushAll } from '../modules/syn
 import { topBarSyncView, sessionDisplayText } from './topbar-model.js';
 import { t, useLang } from '../modules/i18n/index.js';
 import BrandMark from './BrandMark.jsx';
+import LineIcon from './LineIcon.jsx';
 
 export default function TopBar({ backLabel, onBack, primary, onSearch, syncing, session, onLogout }) {
   const lang = useLang();
@@ -75,7 +76,7 @@ export default function TopBar({ backLabel, onBack, primary, onSearch, syncing, 
           <button type="button" onClick={onLogout} title={t('g3.topbar.logout', lang)} aria-label={t('g3.topbar.logout', lang)} style={{
             width: 34, height: 34, borderRadius: 10, background: C.card, border: `1px solid ${C.border}`,
             display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', fontSize: 15, padding: 0, fontFamily: 'inherit', color: C.danger
-          }}>⏻</button>
+          }}><LineIcon name="power" /></button>
         )}
         <div style={{
           width: 34, height: 34, borderRadius: '50%',

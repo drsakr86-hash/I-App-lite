@@ -4,7 +4,7 @@ import { can } from '../app/permissions.js';
 // legacy runtime's NAV array and its role-based filter (no JSX, so this can
 // be unit-tested directly with node --test).
 export const NAV = [
-  { id: 'dashboard', labelKey: 'g3.nav.dashboard', label: 'الرئيسية', icon: '⊞' },
+  { id: 'dashboard', labelKey: 'g3.nav.dashboard', label: 'الرئيسية', icon: 'grid' },
   { id: 'patients', labelKey: 'g3.nav.patients', label: 'المرضى', icon: '👥' },
   { id: 'waiting', labelKey: 'g3.nav.waiting', label: 'الانتظار', icon: '⏳' },
   { id: 'appointments', labelKey: 'g3.nav.appointments', label: 'المواعيد', icon: '📋' },
