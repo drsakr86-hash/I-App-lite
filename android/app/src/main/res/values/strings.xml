@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">I-App Lite</string>
+    <string name="app_url" translatable="false">https://drsakr86-hash.github.io/I-App-lite/</string>
+    <string name="offline_title">تعذّر فتح البرنامج</string>
+    <string name="offline_text">تأكد من اتصال الإنترنت ثم حاول مرة أخرى.</string>
+    <string name="retry">إعادة المحاولة</string>
+    <string name="saved">تم الحفظ في مجلد التنزيلات: %1$s</string>
+    <string name="save_failed">تعذّر حفظ الملف</string>
+    <string name="download_started">جارٍ تنزيل الملف…</string>
+    <string name="print_failed">تعذّرت الطباعة</string>
+    <string name="no_app">لا يوجد تطبيق يفتح هذا الرابط</string>
+    <string name="choose_file">اختر ملفًا</string>
+    <string name="mic_denied">اسمح باستخدام الميكروفون من إعدادات التطبيق</string>
+    <string name="push_channel">محادثات واتساب المنتظرة</string>
+    <string name="push_title">واتساب العيادة</string>
+    <string name="push_text">محادثة تنتظر السكرتارية</string>
+</resources>
