@@ -7,6 +7,7 @@ import { C } from '../../modules/theme/index.js';
 import { Field, inp } from '../../modules/ui/atoms.jsx';
 import { authenticateStaff } from '../../modules/auth/staff-login.js';
 import { t, useLang, dirOf } from '../../modules/i18n/index.js';
+import BrandMark from '../BrandMark.jsx';
 
 // Staff login form (used by the secretary app). Exact port of the legacy
 // runtime's LoginScreen (public/legacy/app-runtime.js). The credential check
@@ -49,20 +50,7 @@ export default function LoginScreen({ onLogin }) {
         padding: '24px 20px'
       }}
     >
-      <div
-        style={{
-          width: 76,
-          height: 76,
-          borderRadius: 20,
-          background: `linear-gradient(135deg,${C.accent},${C.teal})`,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          fontSize: 34,
-          marginBottom: 18,
-          boxShadow: `0 0 24px ${C.accent}55`
-        }}
-      >👁</div>
+      <BrandMark size={84} glow={24} style={{ marginBottom: 18 }} />
       <div style={{ color: C.accent, fontWeight: 800, fontSize: 22, marginBottom: 4 }}>I App</div>
       <div style={{ color: C.muted, fontSize: 12, marginBottom: 32, textAlign: 'center' }}>{t('g3.login.subtitle', lang)}</div>
       <form onSubmit={submit} style={{ width: '100%', maxWidth: 300, display: 'flex', flexDirection: 'column', gap: 14 }}>

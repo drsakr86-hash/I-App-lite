@@ -12,6 +12,7 @@ import {
   findPatientByCodeAndName
 } from '../modules/auth/unified-login-view.js';
 import { t, useLang, dirOf } from '../modules/i18n/index.js';
+import BrandMark from '../components/BrandMark.jsx';
 
 // The app's single entry gate: staff (email/password via Supabase), patient
 // (file number + name) or guest. Exact port of the legacy runtime's
@@ -96,13 +97,7 @@ export default function UnifiedLogin({ onLogin }) {
     >
       <div style={{ width: '100%', maxWidth: 430 }}>
         <div style={{ textAlign: 'center', marginBottom: 24 }}>
-          <div
-            style={{
-              width: 82, height: 82, borderRadius: 24, background: `linear-gradient(135deg,${C.accent},${C.teal})`,
-              display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 38, margin: '0 auto 14px',
-              boxShadow: `0 0 28px ${C.accent}55`
-            }}
-          >👁</div>
+          <BrandMark size={92} glow={28} style={{ margin: '0 auto 14px' }} />
           <div style={{ color: C.accent, fontWeight: 900, fontSize: 28, letterSpacing: 1 }}>I App</div>
           <div style={{ color: C.text, fontSize: 14, fontWeight: 600, marginTop: 4 }}>{t('g6.login.appName', lang)}</div>
           <div style={{ color: C.muted, fontSize: 11, marginTop: 5 }}>{t('g6.login.subtitle', lang)}</div>

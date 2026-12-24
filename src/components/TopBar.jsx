@@ -8,6 +8,7 @@ import { C } from '../modules/theme/index.js';
 import { useSyncStatus, dirtyKeys, syncKeyLabel, flushAll } from '../modules/sync/index.js';
 import { topBarSyncView, sessionDisplayText } from './topbar-model.js';
 import { t, useLang } from '../modules/i18n/index.js';
+import BrandMark from './BrandMark.jsx';
 
 export default function TopBar({ backLabel, onBack, primary, onSearch, syncing, session, onLogout }) {
   const lang = useLang();
@@ -37,12 +38,7 @@ export default function TopBar({ backLabel, onBack, primary, onSearch, syncing, 
             padding: '6px 12px', cursor: 'pointer', color: C.accent, fontSize: 13, fontWeight: 700
           }}>{t('g3.topbar.back', lang)}</div>
         ) : (
-          <div style={{
-            width: 36, height: 36, borderRadius: 10,
-            background: `linear-gradient(135deg,${C.accent},${C.teal})`,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: 18, boxShadow: `0 0 14px ${C.accent}55`
-          }}>👁</div>
+          <BrandMark size={38} glow={14} />
         )}
         <div>
           <div style={{ color: C.text, fontWeight: 700, fontSize: 14 }}>{backLabel || 'I App'}</div>

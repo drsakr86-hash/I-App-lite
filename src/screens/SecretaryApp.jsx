@@ -22,6 +22,7 @@ import { newId } from "../modules/constants/misc.js";
 import { loadCollectionState, submitCollection, collectionSnapshot, selectableAccounts, accountsForClinic, newFinId, fromMinor, FinanceError } from "../modules/finance/index.js";
 import { waOpen, waReminderText } from "../modules/notifications/index.js";
 import WaitingRoom from "./WaitingRoom.jsx";
+import BrandMark from "../components/BrandMark.jsx";
 import { t, useLang, dirOf } from "../modules/i18n/index.js";
 import LogoutConfirm from "../components/LogoutConfirm.jsx";
 import { useTabHistory } from "../hooks/use-back.js";
@@ -354,7 +355,7 @@ export default function SecretaryApp() {
       {/* Header */}
       <div style={{ background: `linear-gradient(135deg,${C.surface},${C.surface2})`, borderBottom: "1px solid " + C.border, padding: "0 16px", display: "flex", alignItems: "center", justifyContent: "space-between", height: 60, flexShrink: 0 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <div style={{ width: 34, height: 34, borderRadius: 10, background: `linear-gradient(135deg,${C.accent},${C.teal})`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18 }}>👁</div>
+          <BrandMark size={36} />
           <div>
             <div style={{ color: C.text, fontWeight: 700, fontSize: 14 }}>
               {"I App "}<span style={{ color: C.muted, fontWeight: 400, fontSize: 11 }}>· {t("g5.sec.title", lang)}</span>

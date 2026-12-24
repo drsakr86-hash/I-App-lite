@@ -9,6 +9,7 @@ import { refreshPending } from "../modules/sync/engine.js";
 import { localISO } from "../modules/constants/misc.js";
 import LoginScreen from "../components/forms/LoginScreen.jsx";
 import TopBar from "../components/TopBar.jsx";
+import BrandMark from "../components/BrandMark.jsx";
 import BottomNav from "../components/BottomNav.jsx";
 import FollowUpCentre from "../components/FollowUpCentre.jsx";
 import GlobalSearch from "../components/GlobalSearch.jsx";
@@ -224,7 +225,7 @@ export default function App() {
     return (
       <div style={{ minHeight: "100vh", background: C.bg, display: "flex", alignItems: "center", justifyContent: "center", direction: dirOf(lang), fontFamily: "'Segoe UI','Tahoma',Arial,sans-serif" }}>
         <div style={{ textAlign: "center" }}>
-          <div style={{ fontSize: 40, marginBottom: 16 }}>👁</div>
+          <BrandMark size={72} style={{ margin: '0 auto 16px' }} />
           <div style={{ color: C.accent, fontSize: 16, fontWeight: 700 }}>I App</div>
           <div style={{ color: C.muted, fontSize: 13, marginTop: 8 }}>{t("common.loading", lang)}</div>
         </div>
