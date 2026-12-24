@@ -155,7 +155,7 @@ final class Push {
                 .setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE);
         nm.notify(1, new Notification.Builder(c, CHANNEL)
-                .setSmallIcon(R.drawable.ic_notification)
+                .setSmallIcon(R.drawable.ic_stat_falcon)
                 .setColor(0xFF0F766E)
                 .setContentTitle(c.getString(R.string.push_title))
                 .setContentText(c.getString(R.string.push_text))
