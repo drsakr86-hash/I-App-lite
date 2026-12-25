@@ -254,6 +254,46 @@ await session('secretary', async ({ page, has, dialogs, back, step }) => {
     await has('أحمد مصطفى');
     if (await page.evaluate(() => localStorage.getItem('iapp_my_site')) !== 'دمنهور') throw new Error('site not remembered');
   });
+  const stored = key => page.evaluate(k => JSON.parse(localStorage.getItem(k) || '[]'), key);
+  await step('quick arrival, new patient: phone required; file first, then a linked appointment (kept offline, said so)', async () => {
+    const dlg = page.locator('[role=dialog]');
+    await page.getByText('⚡ وصول').click(); await dialogs(1);
+    await page.keyboard.type('سعيد التجربة');
+    await dlg.getByText('تسجيل الوصول').click();
+    await has('اكتب رقم هاتف صحيح');
+    await dlg.locator('input[type=tel]').fill('01055500011');
+    await dlg.getByText('تسجيل الوصول').dblclick();
+    await dialogs(0);
+    await has('حُفظ على هذا الجهاز');
+    const files = (await stored('iapp_patients')).filter(p => p.name === 'سعيد التجربة');
+    const apts = (await stored('iapp_appointments')).filter(a => a.patient === 'سعيد التجربة');
+    if (files.length !== 1 || apts.length !== 1) throw new Error(files.length + ' files, ' + apts.length + ' appointments');
+    if (apts[0].patientId !== files[0].id || files[0].phone !== '01055500011' || !files[0].patientCode) throw new Error(JSON.stringify([files[0], apts[0]]));
+  });
+  await step('portal booking arriving: matched by phone, never linked alone; offline it can only queue unlinked', async () => {
+    await page.evaluate(() => {
+      const list = JSON.parse(localStorage.getItem('iapp_appointments'));
+      const today = list[0].date;
+      list.push({ id: 77, patient: 'حجز البوابة', patientId: null, phone: '01012345678', date: today, time: '23:50', type: 'فحص روتيني', doctor: 'د. عبدالستار', clinic: 'دمنهور', fromPatient: true, confirmed: true });
+      localStorage.setItem('iapp_appointments', JSON.stringify(list));
+    });
+    await page.getByText('📋').last().click();
+    await has('حجز البوابة');
+    await page.getByText('وصل ✓').last().click(); // sorted by time: the 23:50 booking is the last card
+    const dlg = page.locator('[role=dialog]');
+    await has('مطابقة ملف المريض');
+    const link = dlg.getByRole('button', { name: 'تأكيد الربط ودخول الانتظار' });
+    if (!(await link.isDisabled())) throw new Error('link offered before a file was chosen');
+    await dlg.getByText('P-0001').click(); await link.click();
+    await has('لا يمكن الربط الآن');
+    let a = (await stored('iapp_appointments')).find(x => x.id === 77);
+    if (a.patientId || a.waitStatus === 'waiting') throw new Error('changed without a link: ' + JSON.stringify(a));
+    await dlg.getByRole('button', { name: 'دخول الانتظار دون ربط' }).click();
+    await dialogs(0);
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('iapp_appointments')).find(x => x.id === 77).waitStatus === 'waiting', null, { timeout: 8000 });
+    a = (await stored('iapp_appointments')).find(x => x.id === 77);
+    if (a.patientId) throw new Error('linked without confirmation');
+  });
   await step('logout asks first; Escape cancels', async () => {
     await page.locator('button[aria-label="تسجيل الخروج"]').first().click();
     await has('تسجيل الخروج'); await dialogs(1); // the offline check-in above is still pending, so the question names it

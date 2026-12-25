@@ -69,7 +69,7 @@ export function usePatientsOrchestration({
     raiseCodeFloor(patients); // the number of the patient about to be deleted must never be issued again
     const rec = patients.find(p => p.id === id);
     await trashPut('iapp_patients', rec, 'مريض: ' + ((rec && rec.name) || id));
-    setPatients(patients.filter(p => p.id !== id));
+    setPatients(patientsRef.current.filter(p => p.id !== id));
     logAudit('حذف مريض', (rec && rec.patientCode + ' · ' + rec.name) || id);
   };
 

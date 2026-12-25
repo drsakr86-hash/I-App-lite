@@ -45,7 +45,7 @@ test('aptSaveOutcome: empty patient name is a silent no-op', () => {
 
 test('aptSaveOutcome: a real conflict blocks the save with the legacy message', () => {
   const appointments = [{ id: 1, doctor: 'د. سلمى', time: '10:00', date: '2026-10-01' }];
-  const f = { id: 2, patient: 'أحمد', doctor: 'د. سلمى', time: '10:00', date: '2026-10-01' };
+  const f = { id: 2, patient: 'أحمد', phone: '01012345678', doctor: 'د. سلمى', time: '10:00', date: '2026-10-01' };
   assert.deepEqual(aptSaveOutcome(appointments, f, '2026-10-01'), { type: 'error', message: APT_CONFLICT_MESSAGE });
 });
 
@@ -60,8 +60,10 @@ test('regression: an appointment without a date is refused before it can reach t
 });
 
 test('aptSaveOutcome: no conflict and a patient name saves', () => {
-  const f = { patient: 'أحمد', doctor: 'د. سلمى', time: '10:00', date: '2026-10-01' };
+  const f = { patient: 'أحمد', phone: '01012345678', doctor: 'د. سلمى', time: '10:00', date: '2026-10-01' };
   assert.deepEqual(aptSaveOutcome([], f, '2026-10-01'), { type: 'save' });
+  assert.equal(aptSaveOutcome([], { ...f, phone: '' }, '2026-10-01').type, 'error');
+  assert.deepEqual(aptSaveOutcome([], { ...f, phone: '', noPhone: true }, '2026-10-01'), { type: 'save' });
 });
 
 // ---- ExpenseForm / RecurringExpenseForm ----

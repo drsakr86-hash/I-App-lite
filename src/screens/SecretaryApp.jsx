@@ -34,6 +34,9 @@ import { useWaUnread } from "../modules/whatsapp/useWaUnread.js";
 import { useWaWaiting } from "../modules/whatsapp/useWaWaiting.js";
 import WaWaitingBanner from "../components/WaWaitingBanner.jsx";
 import QuickArrival from "../components/QuickArrival.jsx";
+import PatientMatch from "../components/PatientMatch.jsx";
+import { needsLink } from "../modules/appointments/link-patient.js";
+import { fillPatientPhone } from "../modules/patients/arrival.js";
 import { isEnabled } from "../modules/feature-flags/index.js";
 import { waTabLabel } from "../modules/whatsapp/model.js";
 import { askConfirm, notify } from '../modules/ui/dialogs.js';
@@ -230,13 +233,13 @@ export default function SecretaryApp() {
     setSyncing(false);
     if (res.ok) {
       setAptsState(res.data);
-      setToast(okMsg || t("g5.sec.toastSaved", lang));
+      setToast(res.queued ? t("qd.savedLocal", lang) : okMsg || t("g5.sec.toastSaved", lang));
     } else notify(mutateErrorMessage(res.error));
     return res.ok;
   };
   const markReminded = a => mutateApts(list => markRemindedIn(list, a.id, localISO()), null, t("g5.sec.toastReminded", lang));
-  const addApt = f => mutateApts(list => addAptMutation(list, f), list => list.some(a => a.id === f.id));
-  const editApt = f => mutateApts(list => editAptMutation(list, f));
+  const addApt = (f, okMsg) => mutateApts(list => addAptMutation(list, f), list => list.some(a => a.id === f.id), okMsg);
+  const editApt = (f, initial) => mutateApts(list => editAptMutation(list, f, initial));
   const deleteApt = async id => {
     const rec = apts.find(x => x.id === id);
     await trashPut("iapp_appointments", rec, "موعد");
@@ -244,6 +247,15 @@ export default function SecretaryApp() {
     return mutateApts(list => withoutAptId(list, id), list => !list.some(x => x.id === id), t("g5.sec.toastDeleted", lang));
   };
   const updateApt = apt => mutateApts(list => mergeApt(list, apt));
+  // A portal / WhatsApp booking with no file is matched to one before it enters the queue.
+  const [matching, setMatching] = useState(null);
+  const arriveOrUpdate = a => (needsLink(a, apts.find(x => x.id === a.id)) ? setMatching(a) : updateApt(a));
+  // A phone given at booking time is added to a file that has none.
+  const keepPhone = async f => {
+    if (!f.patientId || !f.phone) return;
+    const r = await fillPatientPhone({ patientId: f.patientId, phone: f.phone });
+    if (r.list && r.state !== "failed") setPatients(r.list);
+  };
   // Confirming a patient-requested appointment also closes its pending booking
   // request (matched by phone/date/time), so it stops showing in the requests list.
   const toggleConfirm = async a => {
@@ -475,7 +487,7 @@ export default function SecretaryApp() {
                 {a.notes && <div style={{ color: C.muted, fontSize: 11, marginBottom: 8 }}>{"📝 "}{a.notes}</div>}
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                   <div onClick={() => toggleConfirm(a)} style={{ flex: "1 1 60px", background: a.confirmed ? C.success + "33" : "transparent", border: "1px solid " + (a.confirmed ? C.success : C.border), borderRadius: 8, padding: "7px 0", color: a.confirmed ? C.success : C.muted, fontSize: 11, fontWeight: 700, cursor: "pointer", textAlign: "center" }}>{a.confirmed ? t("g5.sec.confirmed", lang) : t("g5.sec.confirm", lang)}</div>
-                  {a.date === today && !["waiting", "called", "in", "done"].includes(a.waitStatus) && <div onClick={() => updateApt({ ...a, waitStatus: "waiting", arrivedAt: Date.now() })} style={{ flex: "1 1 70px", background: C.gold + "22", border: "1px solid " + C.gold + "44", borderRadius: 8, padding: "7px 0", color: C.gold, fontSize: 11, fontWeight: 700, cursor: "pointer", textAlign: "center" }}>{t("g5.sec.arrived", lang)}</div>}
+                  {a.date === today && !["waiting", "called", "in", "done"].includes(a.waitStatus) && <div onClick={() => arriveOrUpdate({ ...a, waitStatus: "waiting", arrivedAt: Date.now() })} style={{ flex: "1 1 70px", background: C.gold + "22", border: "1px solid " + C.gold + "44", borderRadius: 8, padding: "7px 0", color: C.gold, fontSize: 11, fontWeight: 700, cursor: "pointer", textAlign: "center" }}>{t("g5.sec.arrived", lang)}</div>}
                   {a.phone && <a href={waCardHref(a, clinicLabel)} target="_blank" title={t("g5.sec.whatsapp", lang)} aria-label={t("g5.sec.whatsapp", lang)} style={{ background: "#25D36622", border: "1px solid #25D36633", borderRadius: 8, padding: "7px 12px", color: "#25D366", fontSize: 14, textDecoration: "none", display: "flex", alignItems: "center", justifyContent: "center" }}>💬</a>}
                   {a.phone && <a href={"tel:" + a.phone} title={t("g5.sec.call", lang)} aria-label={t("g5.sec.call", lang)} style={{ background: C.teal + "22", border: "1px solid " + C.teal + "33", borderRadius: 8, padding: "7px 12px", color: C.teal, fontSize: 14, textDecoration: "none", display: "flex", alignItems: "center", justifyContent: "center" }}>📞</a>}
                   <div onClick={() => setCollectApt(a)} style={{ flex: "1 1 70px", background: a.paid ? C.success + "22" : C.gold + "22", border: "1px solid " + (a.paid ? C.success : C.gold), borderRadius: 8, padding: "7px 0", color: a.paid ? C.success : C.gold, fontSize: 11, fontWeight: 700, cursor: "pointer", textAlign: "center" }}>{"💰 "}{a.paid ? (a.cost || "") + t("g5.unit.egpShort", lang) : balMap[a.id] ? t("g5.sec.partialLabel", lang, { paid: fmtMinor(balMap[a.id].paid), cost: fmtMinor(balMap[a.id].fee) }) : t("g5.sec.collect", lang)}</div>
@@ -520,7 +532,7 @@ export default function SecretaryApp() {
           <WaitingRoom
             apts={apts}
             today={today}
-            onUpdateApt={updateApt}
+            onUpdateApt={arriveOrUpdate}
             onCollect={setCollectApt}
             doctorNames={todayDoctorNames(apts, today)}
             isAdmin={!!(session && session.role === "admin")}
@@ -569,18 +581,22 @@ export default function SecretaryApp() {
 
       {modal === "arrive" && (
         <Modal title={t("qd.title", lang)} onClose={() => setModal(null)}>
-          <QuickArrival patients={patients} appointments={apts} prices={prices} onSave={f => addApt(f)} onClose={() => setModal(null)} />
+          <QuickArrival patients={patients} appointments={apts} prices={prices} onSave={(f, fileLocal) => addApt(f, fileLocal ? t("qd.savedLocal", lang) : undefined)} onPatients={setPatients} onClose={() => setModal(null)} />
         </Modal>
       )}
       {modal === "add" && (
         <Modal title={t("g5.sec.modalNew", lang)} onClose={() => setModal(null)}>
-          <SecretaryAptForm patients={patients} appointments={apts} prices={prices} onSave={async f => { if (await addApt(f)) setModal(null); }} onClose={() => setModal(null)} />
+          <SecretaryAptForm patients={patients} appointments={apts} prices={prices} onSave={async f => { if (await addApt(f)) { setModal(null); await keepPhone(f); } }} onClose={() => setModal(null)} />
         </Modal>
       )}
       {modal?.edit && (
         <Modal title={t("g5.sec.modalEdit", lang)} onClose={() => setModal(null)}>
-          <SecretaryAptForm patients={patients} appointments={apts} prices={prices} initial={modal.edit} onSave={async f => { if (await editApt(f)) setModal(null); }} onClose={() => setModal(null)} />
+          <SecretaryAptForm patients={patients} appointments={apts} prices={prices} initial={modal.edit} onSave={async f => { if (await editApt(f, modal.edit)) { setModal(null); await keepPhone(f); } }} onClose={() => setModal(null)} />
         </Modal>
+      )}
+      {matching && (
+        <PatientMatch apt={matching} patients={patients} onPatients={setPatients} onClose={() => setMatching(null)}
+          onEnterUnlinked={updateApt} onLinked={async () => { setToast(t("pm.done", lang)); await loadData(); }} />
       )}
       {collectApt && (
         <Modal title={t("g5.sec.modalCollect", lang)} onClose={() => setCollectApt(null)}>

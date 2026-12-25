@@ -40,17 +40,24 @@ export const mutateErrorMessage = error =>
 // ---- List transforms used as sbMutate mutators -----------------------------
 
 // addApt mutator: abort on conflict, else append.
-export const addAptMutation = (list, f) => aptConflict(list, f) ? { abort: t('g5.sec.slotTaken') } : [...list, f];
+export const addAptMutation = (list, f) => list.some(a => a.id === f.id) ? list // a retry of an appointment that did arrive
+  : aptConflict(list, f) ? { abort: t('g5.sec.slotTaken') } : [...list, f];
+
+// A screen that loaded an appointment before another device linked it still holds patientId null; writing that
+// back must not erase the link.
+export const keepLink = (prev, next) => (prev && next && next.patientId == null && prev.patientId != null ? { ...next, patientId: prev.patientId } : next);
 
 // editApt mutator: abort on conflict, else replace by id.
-export const editAptMutation = (list, f) => aptConflict(list, f) ? { abort: t('g5.sec.slotTaken') } : list.map(a => a.id === f.id ? f : a);
+// `initial` is what the edit form opened with: unlinking on purpose (it had a link, now it has none) is respected.
+export const editAptMutation = (list, f, initial) => aptConflict(list, f) ? { abort: t('g5.sec.slotTaken') }
+  : list.map(a => a.id !== f.id ? a : initial && initial.patientId == null ? keepLink(a, f) : f);
 
 // acceptRequest mutator: abort on conflict (different message), else append.
 export const acceptAptMutation = (list, apt) => aptConflict(list, apt) ? { abort: t('g5.sec.requestConflict') } : [...list, apt];
 
 // updateApt mutator: merge into the existing row, or append if missing.
 export const mergeApt = (list, apt) =>
-  list.some(a => a.id === apt.id) ? list.map(a => a.id === apt.id ? { ...a, ...apt } : a) : [...list, apt];
+  list.some(a => a.id === apt.id) ? list.map(a => a.id === apt.id ? keepLink(a, { ...a, ...apt }) : a) : [...list, apt];
 
 export const markRemindedIn = (list, id, dateISO) => list.map(x => x.id === id ? { ...x, reminded: dateISO } : x);
 

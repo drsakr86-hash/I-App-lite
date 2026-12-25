@@ -8,6 +8,7 @@ import { personMatches, foldText } from '../search/text.js';
 import { localISO } from '../constants/misc.js';
 import { CLINICS_LIST } from '../constants/clinics.js';
 import { aptConflict } from '../secretary-app/model.js';
+import { cleanPhone, isValidPhone, phoneProblem } from '../patients/phone.js';
 
 // ---- the site this device works at --------------------------------------------------------------------------
 
@@ -68,13 +69,11 @@ export function alreadyToday(appointments, { patientId, name }, today) {
     && ((patientId != null && a.patientId === patientId) || (!a.patientId && n && foldText(a.patient) === n)));
 }
 
-// Error key (i18n) or null. A new patient needs a name of 2+ letters; a phone, when typed, needs 11 digits (01…).
-export function arrivalError({ name, phone, site }) {
+// Error key (i18n) or null. A name of 2+ letters and a phone number, unless "no phone" was chosen.
+export function arrivalError({ name, phone, site, noPhone = false }) {
   if (!CLINICS_LIST.includes(site)) return 'qd.err.site';
   if (String(name || '').trim().length < 2) return 'qd.err.name';
-  const d = String(phone || '').replace(/[٠-٩]/g, c => String(c.charCodeAt(0) - 0x0660)).replace(/\D/g, '');
-  if (d && !/^01\d{9}$/.test(d)) return 'qd.err.phone';
-  return null;
+  return phoneProblem(phone, noPhone);
 }
 
 // The appointment written for an arrival: today, now (first free minute), this device's site, already marked
@@ -82,7 +81,8 @@ export function arrivalError({ name, phone, site }) {
 export function buildArrival({ patient = null, name, phone, site, type, price, appointments, now = new Date(), id = Date.now() }) {
   const date = localISO(now);
   const time = freeArrivalTime(appointments, { doctor: ARRIVAL_DOCTOR, date, time: hhmm(now) });
-  const digits = String((patient && patient.phone) || phone || '').replace(/[٠-٩]/g, c => String(c.charCodeAt(0) - 0x0660)).replace(/\D/g, '');
+  const own = patient && patient.phone;
+  const digits = cleanPhone(own && (isValidPhone(own) || !phone) ? own : phone);
   return {
     id,
     patient: patient ? patient.name : String(name || '').trim(),

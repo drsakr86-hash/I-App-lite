@@ -135,8 +135,10 @@ test('secretaryAptError: name first, then conflict', () => {
   const f = blankSecretaryApt(TODAY);
   assert.equal(secretaryAptError(f, [other]), SECRETARY_NAME_ERROR); // name wins over conflict
   assert.equal(secretaryAptError({ ...f, patient: '   ' }, []), SECRETARY_NAME_ERROR);
-  assert.equal(secretaryAptError({ ...f, patient: 'منى' }, [other]), SECRETARY_CONFLICT_ERROR);
-  assert.equal(secretaryAptError({ ...f, patient: 'منى' }, []), null);
+  assert.notEqual(secretaryAptError({ ...f, patient: 'منى' }, []), null); // phone required
+  assert.equal(secretaryAptError({ ...f, patient: 'منى', noPhone: true }, []), null);
+  assert.equal(secretaryAptError({ ...f, patient: 'منى', phone: '01012345678' }, [other]), SECRETARY_CONFLICT_ERROR);
+  assert.equal(secretaryAptError({ ...f, patient: 'منى', phone: '01012345678' }, []), null);
   // Quirk kept: an edited appointment stored without a patient string throws.
   assert.throws(() => secretaryAptError({ ...f, patient: undefined }, []), TypeError);
 });
@@ -186,7 +188,7 @@ test('initialCollectPaid', () => {
 });
 
 test('regression: secretaryAptError refuses a missing or invalid date (patient name still checked first)', () => {
-  const f = { ...blankSecretaryApt(TODAY), patient: 'منى' };
+  const f = { ...blankSecretaryApt(TODAY), patient: 'منى', phone: '01012345678' };
   for (const date of ['', undefined, null, '2026-02-31', 'غدا']) {
     const e = secretaryAptError({ ...f, date }, []);
     assert.ok(e && e !== SECRETARY_CONFLICT_ERROR, JSON.stringify(date));

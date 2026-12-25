@@ -82,10 +82,6 @@ export default function SecretaryAptForm({ initial, patients, appointments = [],
             <label style={label}>{t('g3.apt.patientName', lang)}</label>
             <input style={inp()} value={f.patient} onChange={s('patient')} placeholder={t('g3.sec.newPatientPh', lang)} />
           </div>
-          <div>
-            <label style={label}>{t('g3.sec.phone', lang)}</label>
-            <input style={inp()} value={f.phone || ''} onChange={s('phone')} placeholder="01xxxxxxxxx" type="tel" />
-          </div>
         </div>
       ) : (
         <div>
@@ -103,6 +99,14 @@ export default function SecretaryAptForm({ initial, patients, appointments = [],
           </select>
         </div>
       )}
+      <div>
+        <label style={label}>{t('g3.sec.phone', lang)}</label>
+        <input style={inp()} value={f.phone || ''} onChange={s('phone')} placeholder="01xxxxxxxxx" type="tel" inputMode="tel" />
+        <label style={{ ...label, display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
+          <input type="checkbox" checked={!!f.noPhone} onChange={e => setF(v => ({ ...v, noPhone: e.target.checked, phone: e.target.checked ? '' : v.phone }))} />
+          {t('qd.noPhone', lang)}
+        </label>
+      </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
         <div>
           <label style={label}>{t('common.date', lang)}</label>

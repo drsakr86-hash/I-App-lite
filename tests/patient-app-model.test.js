@@ -182,21 +182,21 @@ test('shouldAutoPromptRating: suppressed for guests and when nothing is due', ()
 });
 
 test('bookFormError: clinic → date → time → name → phone', () => {
-  const full = { clinic: 'عيادة دمنهور', date: '2026-10-01', time: '20:00', newName: 'منى', newPhone: '0100' };
+  const full = { clinic: 'عيادة دمنهور', date: '2026-10-01', time: '20:00', newName: 'منى', newPhone: '01012345678' };
   assert.equal(bookFormError({}), 'اختر المكان');
   assert.equal(bookFormError({ ...full, clinic: '', date: '' }), 'اختر المكان');
   assert.equal(bookFormError({ clinic: full.clinic }), 'اختر التاريخ');
   assert.equal(bookFormError({ clinic: full.clinic, date: full.date }), 'اختر الوقت');
   assert.equal(bookFormError({ clinic: full.clinic, date: full.date, time: full.time }), 'اكتب اسمك');
   assert.equal(bookFormError({ ...full, newName: '   ' }), 'اكتب اسمك');
-  assert.equal(bookFormError({ ...full, newPhone: undefined }), 'اكتب رقم هاتفك');
-  assert.equal(bookFormError({ ...full, newPhone: ' ' }), 'اكتب رقم هاتفك');
+  assert.equal(bookFormError({ ...full, newPhone: undefined }), 'اكتب رقم هاتف صحيح');
+  assert.equal(bookFormError({ ...full, newPhone: ' ' }), 'اكتب رقم هاتف صحيح');
   assert.equal(bookFormError(full), null);
   // FIX: a registered patient's blank form now passes (name/phone come
   // prefilled from their own record), and a phone-less patient still blocks
   // on the phone check specifically, not the name check.
   assert.equal(bookFormError({ ...blankBookForm(PATIENT), clinic: full.clinic, date: full.date, time: full.time }), null);
-  assert.equal(bookFormError({ ...blankBookForm({ ...PATIENT, phone: '' }), clinic: full.clinic, date: full.date, time: full.time }), 'اكتب رقم هاتفك');
+  assert.equal(bookFormError({ ...blankBookForm({ ...PATIENT, phone: '' }), clinic: full.clinic, date: full.date, time: full.time }), 'اكتب رقم هاتف صحيح');
 });
 
 test('buildBookingRow: exact payload shape', () => {

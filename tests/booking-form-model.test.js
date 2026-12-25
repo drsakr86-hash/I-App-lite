@@ -177,28 +177,22 @@ test('shouldReturnToTimeStep: confirm step with the time cleared', () => {
   assert.equal(shouldReturnToTimeStep(6, ''), true);
 });
 
-test('guestInfoError: name, then phone (raw length >= 10)', () => {
+test('guestInfoError: name, then a real phone number', () => {
   assert.equal(guestInfoError({}), GUEST_NAME_ALERT);
   assert.equal(guestInfoError({ newName: '  ', newPhone: '01012345678' }), GUEST_NAME_ALERT);
-  assert.equal(guestInfoError({ newName: 'منى' }), GUEST_PHONE_ALERT);
-  assert.equal(guestInfoError({ newName: 'منى', newPhone: '   ' }), GUEST_PHONE_ALERT);
-  assert.equal(guestInfoError({ newName: 'منى', newPhone: '012345678' }), GUEST_PHONE_ALERT); // 9 chars
-  assert.equal(guestInfoError({ newName: 'منى', newPhone: '0123456789' }), null); // 10 chars
-  // Legacy: raw length, so spaces/letters count.
-  assert.equal(guestInfoError({ newName: 'منى', newPhone: '01 234 567' }), null);
-  assert.equal(guestInfoError({ newName: 'منى', newPhone: 'abcdefghij' }), null);
+  for (const bad of [undefined, '   ', '012345678', '0123456789', '01 234 567', 'abcdefghij']) {
+    assert.equal(guestInfoError({ newName: 'منى', newPhone: bad }), GUEST_PHONE_ALERT, String(bad));
+  }
+  for (const good of ['01012345678', '٠١٠١٢٣٤٥٦٧٨', '+201012345678', '0453312345', '+966501234567']) {
+    assert.equal(guestInfoError({ newName: 'منى', newPhone: good }), null, good);
+  }
 });
 
-test('guest step check vs doBook (both kept as legacy)', () => {
-  // Neither the form's guest step nor PatientApp's doBook validation
-  // (bookFormError, unchanged) checks that the phone is digits: a 10-char
-  // non-numeric phone passes both.
+test('guest step check and doBook apply the same phone rule', () => {
   const f = { ...blankBookForm({ isGuest: true }), newName: 'منى', newPhone: 'abcdefghij', clinic: 'عيادة دمنهور', date: '2026-09-30', time: '20:00' };
-  assert.equal(guestInfoError(f), null);
-  assert.equal(bookFormError(f), null);
-  // A short phone is stopped by the guest step, not by doBook.
-  assert.equal(guestInfoError({ ...f, newPhone: '0101' }), GUEST_PHONE_ALERT);
-  assert.equal(bookFormError({ ...f, newPhone: '0101' }), null);
+  assert.equal(guestInfoError(f), GUEST_PHONE_ALERT);
+  assert.notEqual(bookFormError(f), null);
+  assert.equal(bookFormError({ ...f, newPhone: '01012345678' }), null);
 });
 
 test('bookingSummaryRows equals the legacy summary expression', () => {

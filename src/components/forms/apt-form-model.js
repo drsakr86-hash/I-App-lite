@@ -3,6 +3,7 @@
 // (public/legacy/app-runtime.js); legacy quirks are kept on purpose.
 
 import { t } from '../../modules/i18n/index.js';
+import { phoneProblem } from '../../modules/patients/phone.js';
 
 export const DEFAULT_APT_DOCTOR_NAMES = ['د. عبدالستار', 'د. سلمى', 'د. ليلى'];
 const DEFAULT_APT_DOCTOR = 'د. عبدالستار';
@@ -43,6 +44,8 @@ export const hasValidAptDate = d => {
 //   { type: 'save' }              -- clear any error and call onSave(f)
 export const aptSaveOutcome = (appointments, f, today) => {
   if (!f.patient) return { type: 'noop' };
+  const bad = phoneProblem(f.phone, f.noPhone);
+  if (bad) return { type: 'error', message: t(bad) };
   if (!hasValidAptDate(f.date)) return { type: 'error', message: t('g3.apt.dateRequired') };
   if (hasSchedulingConflict(appointments, f, today)) return { type: 'error', message: t('g3.apt.conflict') };
   return { type: 'save' };

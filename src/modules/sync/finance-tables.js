@@ -143,6 +143,6 @@ export const FINANCE_FLUSH_ORDER = [
   // ledger entries last: the server only accepts an entry whose origin row (charge/payment/expense/reconciliation) already exists
   'iapp_accounting_entries', 'iapp_fin_audit'
 ];
-// Rank used to sort dirty keys; non-finance keys keep their relative order and go first.
-export const flushRank = key => { const i = FINANCE_FLUSH_ORDER.indexOf(key); return i < 0 ? -1 : i; };
+// Patient files go before everything that points at them; other non-finance keys keep their order.
+export const flushRank = key => { if (key === 'iapp_patients') return -2; const i = FINANCE_FLUSH_ORDER.indexOf(key); return i < 0 ? -1 : i; };
 export const sortForFlush = keys => keys.map((k, i) => [k, i]).sort((a, b) => flushRank(a[0]) - flushRank(b[0]) || a[1] - b[1]).map(x => x[0]);

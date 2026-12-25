@@ -10,6 +10,7 @@
 
 // ---- SecretaryAptForm ------------------------------------------------------
 
+import { cleanPhone, phoneProblem } from '../../modules/patients/phone.js';
 import { t } from '../../modules/i18n/index.js';
 import { pricesForClinic, fallbackPrice } from './price-clinic.js';
 import { hasValidAptDate } from './apt-form-model.js';
@@ -79,13 +80,18 @@ export const secretaryAptConflict = (appointments, f) =>
 // name first, then the conflict check. (f.patient must be a string.)
 export const secretaryAptError = (f, appointments) => {
   if (!f.patient.trim()) return t('g3.sec.nameError');
+  const bad = phoneProblem(f.phone, f.noPhone);
+  if (bad) return t(bad);
   if (!hasValidAptDate(f.date)) return t('g3.apt.dateRequired');
   if (secretaryAptConflict(appointments, f)) return t('g3.apt.conflict');
   return null;
 };
 
-// Save payload: the whole form, id kept in edit mode (new id = Date.now()).
-export const buildSecretaryAptPayload = (f, now) => ({ ...f, id: f.id || now });
+// Save payload: the whole form (without the "no phone" tick), id kept in edit mode (new id = Date.now()).
+export const buildSecretaryAptPayload = (f, now) => {
+  const { noPhone, ...rest } = f;
+  return { ...rest, ...(rest.phone ? { phone: cleanPhone(rest.phone) } : {}), id: f.id || now };
+};
 
 // ---- CollectModal ----------------------------------------------------------
 

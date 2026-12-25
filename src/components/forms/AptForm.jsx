@@ -6,6 +6,7 @@ import { CLINICS, localISO } from '../../modules/constants/index.js';
 import { DEFAULT_APT_DOCTOR_NAMES, initialAptState, aptSaveOutcome } from './apt-form-model.js';
 import { t, useLang } from '../../modules/i18n/index.js';
 import { tv } from '../../modules/i18n/tv.js';
+import { cleanPhone } from '../../modules/patients/phone.js';
 
 // Appointment add/edit form. Exact port of the legacy runtime's AptForm
 // (public/legacy/app-runtime.js).
@@ -19,13 +20,21 @@ export default function AptForm({ initial, onSave, onClose, doctorNames = DEFAUL
     if (outcome.type === 'noop') return;
     if (outcome.type === 'error') { setErr(outcome.message); return; }
     setErr('');
-    onSave(f);
+    const { noPhone, ...apt } = f;
+    onSave(apt.phone ? { ...apt, phone: cleanPhone(apt.phone) } : apt);
   };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <Field label={t('g3.apt.patientName', lang)}>
         <input style={inp()} value={f.patient} onChange={s('patient')} placeholder={t('g3.apt.patientName', lang)} />
       </Field>
+      <Field label={t('g3.sec.phone', lang)}>
+        <input style={inp()} type="tel" inputMode="tel" value={f.phone || ''} onChange={s('phone')} placeholder="01xxxxxxxxx" />
+      </Field>
+      <label style={{ display: 'flex', alignItems: 'center', gap: 8, color: C.muted, fontSize: 12 }}>
+        <input type="checkbox" checked={!!f.noPhone} onChange={e => setF(v => ({ ...v, noPhone: e.target.checked, phone: e.target.checked ? '' : v.phone }))} />
+        {t('qd.noPhone', lang)}
+      </label>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
         <Field label={t('common.date', lang)}>
           <input style={inp()} type="date" value={f.date} onChange={s('date')} />

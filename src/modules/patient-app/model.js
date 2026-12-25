@@ -8,6 +8,7 @@
 
 // normArabic / normPhone are the already-verified exact copies of the legacy
 // runtime's helpers (see src/modules/patients/list.js).
+import { isValidPhone, cleanPhone } from '../patients/phone.js';
 import { normArabic, normPhone } from '../patients/list.js';
 import { t } from '../i18n/index.js';
 
@@ -155,7 +156,7 @@ export function bookFormError(f) {
   if (!f.date) return t('g6.pa.msgDate');
   if (!f.time) return t('g6.pa.msgTime');
   if (!f.newName?.trim()) return t('g6.pa.msgName');
-  if (!f.newPhone?.trim()) return t('g6.pa.msgPhone');
+  if (!isValidPhone(f.newPhone)) return t('g6.pa.msgPhone');
   return null;
 }
 
@@ -164,7 +165,7 @@ export function bookFormError(f) {
 export function buildBookingRow(f, clinicCode) {
   return {
     patient_name: f.newName.trim(),
-    phone: normPhone(f.newPhone),
+    phone: cleanPhone(f.newPhone),
     clinic: clinicCode[f.clinic] || f.clinic,
     date: f.date,
     time: f.time,

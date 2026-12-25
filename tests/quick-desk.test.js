@@ -59,9 +59,10 @@ test('already today: by id, or by name for an appointment with no patient id; ca
 test('arrival validation', () => {
   assert.equal(arrivalError({ name: 'أحمد', phone: '', site: '' }), 'qd.err.site');
   assert.equal(arrivalError({ name: 'ا', phone: '', site: 'دمنهور' }), 'qd.err.name');
-  assert.equal(arrivalError({ name: 'أحمد', phone: '0101', site: 'دمنهور' }), 'qd.err.phone');
+  assert.equal(arrivalError({ name: 'أحمد', phone: '0101', site: 'دمنهور' }), 'qd.err.phoneRequired');
   assert.equal(arrivalError({ name: 'أحمد', phone: '٠١٠١٢٣٤٥٦٧٨', site: 'دمنهور' }), null);
-  assert.equal(arrivalError({ name: 'أحمد', phone: '', site: 'الرحمانية' }), null);
+  assert.equal(arrivalError({ name: 'أحمد', phone: '', site: 'الرحمانية' }), 'qd.err.phoneRequired');
+  assert.equal(arrivalError({ name: 'أحمد', phone: '', site: 'الرحمانية', noPhone: true }), null);
 });
 
 test('arrival record: today, now, site, price, already waiting; existing patient keeps id and phone', () => {

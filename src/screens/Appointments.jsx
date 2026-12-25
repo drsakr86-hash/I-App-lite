@@ -6,6 +6,7 @@ import { C } from '../modules/theme/index.js';
 import { clinicLabel } from '../modules/constants/index.js';
 import { sbGet } from '../modules/sync/wiring.js';
 import { trashPut, logAudit } from '../modules/sync/index.js';
+import { keepLink } from '../modules/secretary-app/model.js';
 import PendingRequests from './appointments/PendingRequests.jsx';
 import { t, useLang } from '../modules/i18n/index.js';
 import { tv } from '../modules/i18n/tv.js';
@@ -35,7 +36,7 @@ export default function Appointments({ appointments, setAppointments, doctorName
     return Array.isArray(remote) ? remote : appointments;
   };
   const add = async f => setAppointments([...(await latest()), { ...f, id: Date.now() }]);
-  const edit = async f => setAppointments((await latest()).map(a => (a.id === f.id ? f : a)));
+  const edit = async f => setAppointments((await latest()).map(a => (a.id === f.id ? keepLink(a, f) : a)));
   const toggleConfirm = async id => setAppointments((await latest()).map(a => (a.id === id ? { ...a, confirmed: !a.confirmed } : a)));
   const del = async id => {
     const base = await latest();

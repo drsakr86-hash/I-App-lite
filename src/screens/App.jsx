@@ -7,6 +7,9 @@ import { getUsers, saveUsers } from "../modules/auth/staff-login.js";
 import { sbGet } from "../modules/sync/wiring.js";
 import { refreshPending } from "../modules/sync/engine.js";
 import { localISO } from "../modules/constants/misc.js";
+import { keepLink } from "../modules/secretary-app/model.js";
+import { needsLink } from "../modules/appointments/link-patient.js";
+import PatientMatch from "../components/PatientMatch.jsx";
 import LoginScreen from "../components/forms/LoginScreen.jsx";
 import TopBar from "../components/TopBar.jsx";
 import BrandMark from "../components/BrandMark.jsx";
@@ -137,15 +140,18 @@ export default function App() {
     } else {
       showToast(t("g3.app.savedSynced"));
     }
+    return ok; // callers (exam/visit/prescription save state) need the real result
   };
   const setPatients = withSync(setRawP);
   const setAppointments = withSync(setRawA);
   const updateSharedAppointment = async apt => {
     const remote = await sbGet("iapp_appointments");
     const base = Array.isArray(remote) ? remote : appointments;
-    const next = base.some(a => a.id === apt.id) ? base.map(a => a.id === apt.id ? apt : a) : [...base, apt];
+    const next = base.some(a => a.id === apt.id) ? base.map(a => a.id === apt.id ? keepLink(a, apt) : a) : [...base, apt];
     await setAppointments(next);
   };
+  const [matching, setMatching] = useState(null); // a portal booking being matched to a file before it enters the queue
+  const arriveOrUpdate = apt => (needsLink(apt, appointments.find(a => a.id === apt.id)) ? setMatching(apt) : updateSharedAppointment(apt));
   const setRx = withSync(setRawRx);
   const setExams = withSync(setRawE);
   const setVisits = withSync(setRawV);
@@ -271,7 +277,7 @@ export default function App() {
       }
     }),
     waiting: React.createElement(WaitingRoom, {
-      apts: appointments, today: localISO(), onUpdateApt: updateSharedAppointment, onCollect: () => {}, doctorNames,
+      apts: appointments, today: localISO(), onUpdateApt: arriveOrUpdate, onCollect: () => {}, doctorNames,
       isAdmin: !!(session && session.role === 'admin')
     }),
     prescriptions: React.createElement(Prescriptions, {
@@ -329,6 +335,10 @@ export default function App() {
           />
         )}
         {askLogout && <LogoutConfirm onOk={handleLogout} onNo={() => setAskLogout(false)} />}
+        {matching && (
+          <PatientMatch apt={matching} patients={patients} onClose={() => setMatching(null)}
+            onEnterUnlinked={updateSharedAppointment} onLinked={async () => { showToast(t("pm.done", lang)); await refreshAppointments(); }} />
+        )}
         {toast && <Toast msg={toast} onDone={() => setToast(null)} />}
       </div>
     </div>

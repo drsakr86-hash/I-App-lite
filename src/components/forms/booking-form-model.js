@@ -9,6 +9,7 @@
 // Submitting the booking (validation, insert, duplicate handling) is
 // PatientApp's doBook — unchanged — not the form's.
 
+import { isValidPhone } from '../../modules/patients/phone.js';
 import { t } from '../../modules/i18n/index.js';
 
 // Supabase view read for the taken-slot counts, and how many bookings fill a slot.
@@ -105,10 +106,10 @@ export const withTimeCleared = v => ({ ...v, time: '' });
 export const shouldReturnToTimeStep = (step, time) => step >= 5 && !time;
 
 // Guest "your info" step: alert text for the first problem, or null to go
-// on. The phone length counts raw characters (spaces included) — legacy.
+// on. The phone must be a real number (see modules/patients/phone.js).
 export const guestInfoError = bookForm => {
   if (!bookForm.newName?.trim()) return t('g3.booking.nameAlert');
-  if (!bookForm.newPhone?.trim() || bookForm.newPhone.length < 10) return t('g3.booking.phoneAlert');
+  if (!isValidPhone(bookForm.newPhone)) return t('g3.booking.phoneAlert');
   return null;
 };
 

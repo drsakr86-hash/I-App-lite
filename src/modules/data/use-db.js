@@ -12,13 +12,15 @@
 // its own React module in earlier Phase 8 batches, so this is an exact copy
 // with those closures replaced by direct imports -- no behavior change.
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { LS, busOn, isDirty, refreshPending } from '../sync/engine.js';
 import { flushKey, queueSave, sbGet, sbGetRaw, sbSetRaw } from '../sync/wiring.js';
 import { ROW_TABLES, rowList } from '../sync/row-tables.js';
 import { APT_KEY, APT_TABLE } from '../appointments/appointment.mapper.js';
 import { aptList } from '../appointments/core.js';
 import { getSB } from '../data-access/index.js';
+
+const SHARED_LISTS = ['iapp_patients', APT_KEY];
 
 export function useDB(key, seed) {
   const [data, setData] = useState(() => {
@@ -130,7 +132,13 @@ export function useDB(key, seed) {
       }
     };
   }, [key]);
+  const seenRef = useRef(data);
+  seenRef.current = data;
   const persist = useCallback(async val => {
+    // The cache may hold records this screen has not shown yet (added on another device). The merge base must be
+    // what the screen saw, or those records would be read as "deleted here".
+    if (SHARED_LISTS.includes(key) && !isDirty(key) && LS.get(key) !== null) LS.set(key, JSON.stringify(seenRef.current));
+    seenRef.current = val;
     setData(val);
     return await queueSave(key, val);
   }, [key]);

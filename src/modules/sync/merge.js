@@ -18,7 +18,11 @@ export function mergeData(base, local, remote) {
   for (const [id, l] of L) {
     const b = B.get(id),
       r = R.get(id);
-    if (!b || !same(l, b)) out.push(keepRemoteDrawings(l, r));else if (r) out.push(r);
+    if (!b || !same(l, b)) {
+      const won = keepRemoteDrawings(l, r);
+      // a link made on another device after this one last synced is not undone by an unrelated local edit
+      out.push(b && r && b.patientId === null && won.patientId === null && r.patientId != null ? { ...won, patientId: r.patientId } : won);
+    } else if (r) out.push(r);
   }
   for (const [id, r] of R) {
     if (L.has(id)) continue;
