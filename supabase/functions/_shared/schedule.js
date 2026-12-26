@@ -19,7 +19,9 @@ export function slotRange(start, end, step = SLOT_MINUTES) {
 
 // code = the value stored in iapp_appointments.clinic / iapp_booking_requests.clinic
 export const CLINICS = [
-  { code: 'دمنهور', name: 'عيادة دمنهور', address: 'برج المنتزه بجوار حديقة الجمهورية', phone: '0453333313', days: [0, 1, 3, 4, 6], sessions: [{ slots: slotRange('20:00', '22:00') }] },
+  { code: 'دمنهور', name: 'عيادة دمنهور', address: 'برج المنتزه بجوار حديقة الجمهورية', phone: '0453333313',
+    schedule: { 0: { slots: [...slotRange('16:00', '18:00'), ...slotRange('20:00', '22:00')] }, 1: { slots: slotRange('20:00', '22:00') }, 3: { slots: slotRange('20:00', '22:00') }, 4: { slots: slotRange('20:00', '22:00') }, 6: { slots: slotRange('20:00', '22:00') } }
+  },
   { code: 'الرحمانية', name: 'عيادة الرحمانية', address: 'ش أحمد محمود بجوار فرع we', phone: '01111480137', days: [6, 1, 3], sessions: [{ slots: slotRange('16:00', '18:00') }] },
   {
     code: 'مركز دمنهور للعيون', name: 'مركز دمنهور للعيون', address: 'دمنهور', phone: '0453333313',
@@ -69,9 +71,19 @@ export function isScheduledSlot(clinic, date, time, now = new Date(), opts = {})
 }
 
 export const workingDaysText = c => clinicDays(c).map(d => WEEK_DAY_NAMES[d]).join('، ');
+// A day can hold more than one session: a gap longer than one slot starts a new "من .. إلى ..".
+function sessionsText(slots) {
+  const min = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+  const parts = [];
+  slots.forEach((t, i) => {
+    if (i === 0 || min(t) - min(slots[i - 1]) > SLOT_MINUTES) parts.push([t, t]);
+    else parts[parts.length - 1][1] = t;
+  });
+  return parts.map(([a, b]) => `من ${a} إلى ${b}`).join(' و');
+}
 export function hoursText(c) {
   if (c.sessions) { const s = c.sessions[0].slots; return `من ${s[0]} إلى ${s[s.length - 1]}`; }
-  return clinicDays(c).map(d => { const s = slotsForDow(c, d); return `${WEEK_DAY_NAMES[d]} من ${s[0]} إلى ${s[s.length - 1]}`; }).join('، ');
+  return clinicDays(c).map(d => `${WEEK_DAY_NAMES[d]} ${sessionsText(slotsForDow(c, d))}`).join('، ');
 }
 
 // Patient-facing date/time (confirmations): '2026-11-04' -> 'الأربعاء 4 نوفمبر', '20:00' -> '8:00 مساءً'. Same wording as the reminder templates (wa_ar_date / wa_ar_time).

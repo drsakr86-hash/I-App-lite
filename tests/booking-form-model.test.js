@@ -66,7 +66,7 @@ test('getAvailableDates: today onward, 30 days, clinic weekdays only', () => {
   const now = new Date(2026, 8, 28, 10); // Monday 10:00
   const damnhour = getAvailableDates(PATIENT_CLINICS[0], now, localISO);
   assert.equal(damnhour[0].date, '2026-09-28'); // Monday is a Damanhour day, slots 20:00+ still ahead
-  assert.ok(damnhour.every(d => PATIENT_CLINICS[0].days.includes(d.dayOfWeek)));
+  assert.ok(damnhour.every(d => d.dayOfWeek in PATIENT_CLINICS[0].schedule));
   assert.ok(damnhour.every(d => d.date >= '2026-09-28' && d.date <= '2026-10-28'));
   assert.deepEqual(damnhour[0], { date: '2026-09-28', dayName: 'الاثنين', dayOfWeek: 1 });
   const center = getAvailableDates(PATIENT_CLINICS[2], now, localISO);
@@ -112,7 +112,8 @@ test('slots are 10 minutes apart inside each clinic window', () => {
     for (let i = 1; i < all.length; i++) {
       const [h1, m1] = all[i - 1].split(':').map(Number), [h2, m2] = all[i].split(':').map(Number);
       const d = h2 * 60 + m2 - (h1 * 60 + m1);
-      assert.ok(d === 10 || d < 0, c.id + ' ' + all[i - 1] + '->' + all[i]); // negative = next weekday's list starts
+      assert.ok(d === 10 || d < 0 || (c.id === 'damnhour' && d === 120), // Sunday: break between sessions
+         c.id + ' ' + all[i - 1] + '->' + all[i]); // negative = next weekday's list starts
     }
   }
 });
@@ -120,7 +121,9 @@ test('slots are 10 minutes apart inside each clinic window', () => {
 test('getSlots: sessions clinic same every day, schedule clinic per weekday, empty otherwise', () => {
   assert.deepEqual(getSlots({}, 1), []);
   assert.deepEqual(getSlots(PATIENT_CLINICS[2], 3), []);
-  assert.equal(getSlots(PATIENT_CLINICS[0], 0), PATIENT_CLINICS[0].sessions[0].slots);
+  assert.equal(getSlots(PATIENT_CLINICS[0], 1), PATIENT_CLINICS[0].schedule[1].slots);
+  const sunday = getSlots(PATIENT_CLINICS[0], 0);
+  assert.deepEqual([sunday[0], sunday[12], sunday[13], sunday.at(-1), sunday.length], ['16:00', '18:00', '20:00', '22:00', 26]);
   assert.equal(getSlots(PATIENT_CLINICS[1], 1), PATIENT_CLINICS[1].sessions[0].slots);
 });
 

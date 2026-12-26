@@ -40,9 +40,15 @@ export const PATIENT_CLINICS = [
     address: 'برج المنتزه بجوار حديقة الجمهورية',
     phone: '0453333313',
     icon: '🏥',
-    days: [0, 1, 3, 4, 6],
-    dayNames: ['الأحد', 'الاثنين', 'الأربعاء', 'الخميس', 'السبت'],
-    sessions: [{ slots: slotRange('20:00', '22:00') }]
+    // Sunday has an extra afternoon session.
+    schedule: {
+      0: { slots: [...slotRange('16:00', '18:00'), ...slotRange('20:00', '22:00')] },
+      1: { slots: slotRange('20:00', '22:00') },
+      3: { slots: slotRange('20:00', '22:00') },
+      4: { slots: slotRange('20:00', '22:00') },
+      6: { slots: slotRange('20:00', '22:00') }
+    },
+    dayNames: ['الأحد', 'الاثنين', 'الأربعاء', 'الخميس', 'السبت']
   },
   {
     id: 'rahmania',

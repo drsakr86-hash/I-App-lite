@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Booking: Damanhour takes a second Sunday session, 16:00–18:00 (portal and the assistant's copy of the schedule; the Edge Functions need redeploying to see it). Printouts: Rahmaniya address is now "بجوار فرع we".
 - Print: every patient printout is a full A4 page with one letterhead (logo, doctor name and title in Arabic and English) and a footer with both branches, hours, WhatsApp number and QR; header, patient line, footer and page numbers repeat on every page. Internal daily / accounting reports use a small header. Blank handwritten forms (prescription, glasses, exam sheet) from the Prescriptions screen; reading row = distance + ADD; optional follow-up date on the prescription; footer data editable in Settings. No database change. New dependency `qrcode-generator`.
 - Acuity screen: slideshow and other tests (full E / C / letter charts at true size, red-green, astigmatism clock, six generated colour plates, contrast, Worth four dots, fixation target), run from the screen by mouse / keys or from the exam form. Nothing is recorded from these tests. No database change.
 - Fix: "حفظ وتوقيع" and amendments of signed exams now reach the server (the patient file dropped the sign / amend options and saved a plain draft). Saving an exam or visit no longer asks about unsaved changes; a refused amendment keeps its form open.
