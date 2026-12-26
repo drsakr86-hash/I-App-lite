@@ -92,7 +92,7 @@ test('report HTML (English): LTR, translated terms, free text kept and flagged',
 
 test('report HTML (both): two pages, one per language', () => {
   const html = renderEyeReport(buildEyeReport(base), ['ar', 'en']);
-  assert.equal((html.match(/class="page"/g) || []).length, 2);
+  assert.equal((html.match(/class="sec"/g) || []).length, 2);
   assert.ok(html.indexOf('تقرير طبي متكامل') < html.indexOf('Comprehensive Eye Report'));
 });
 

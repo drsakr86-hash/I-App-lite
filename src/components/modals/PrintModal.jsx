@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Modal, Btn } from '../common.jsx';
 import {
   printDoctorName, printPatient, GLASSES_HEADERS, GLASSES_ROWS, GLASSES_KEYS, glassesCell,
@@ -18,6 +18,7 @@ export default function PrintModal({ rx, patient, onClose, primaryDoctor, clinic
   const lang = useLang();
   const docName = printDoctorName(primaryDoctor);
   const p = printPatient(patient);
+  const [followUp, setFollowUp] = useState(''); // printed only, not stored with the prescription
   return (
     <Modal title={t('g3.print.title', lang)} onClose={onClose}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -60,9 +61,14 @@ export default function PrintModal({ rx, patient, onClose, primaryDoctor, clinic
           </div>
           <div style={{ color: C.accent, fontWeight: 700, fontSize: 12, textAlign: 'center', marginTop: 10 }}>{t('g3.print.tap', lang)}</div>
         </div>
+        <label style={{ display: 'grid', gap: 6, color: C.text, fontSize: 12 }}>
+          {t('g7.print.followUp', lang)}
+          <input type="date" value={followUp} onChange={e => setFollowUp(e.target.value)}
+            style={{ minHeight: 40, padding: '0 10px', borderRadius: 8, border: `1px solid ${C.border}`, background: C.card, color: C.text }} />
+        </label>
         <div
           onClick={() => {
-            printDoc(getRxHTML(rx, p, docName, clinic));
+            printDoc(getRxHTML({ ...rx, followUp }, p, docName, clinic));
           }}
           style={{ background: C.gold + '11', border: `2px solid ${C.gold}`, borderRadius: 14, padding: 16, cursor: 'pointer' }}
         >

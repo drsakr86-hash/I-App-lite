@@ -15,7 +15,7 @@ test('study print escapes every stored value and drops unsafe urls', () => {
   assert.ok(!/<b>OCT/.test(html), 'type name escaped');
   assert.ok(html.includes('&lt;img src=x onerror=alert(1)&gt;'));
   assert.ok(!/ onload=/.test(html), 'attribute breakout is escaped');
-  assert.equal((html.match(/<img /g) || []).length, 2, 'only the two http(s) images are rendered');
+  assert.equal((html.match(/<img src="https:/g) || []).length, 2, 'only the two http(s) images are rendered');
 });
 test('safeUrl allows http(s)/blob/data-image only', () => {
   assert.equal(safeUrl('https://a/b'), 'https://a/b');

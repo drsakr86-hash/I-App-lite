@@ -13,6 +13,7 @@ import { medicineLines } from './patient-facing.js';
 import { t, dirOf } from '../i18n/index.js';
 import { translateTerm, isKnownTerm } from '../i18n/medical-terms.js';
 import { escHTML } from '../print/escape.js';
+import { letterhead, LETTERHEAD_CSS } from '../print/letterhead.js';
 
 const str = v => (v == null ? '' : String(v).trim());
 const day = v => str(v).slice(0, 10);
@@ -80,22 +81,20 @@ export function buildEyeReport({
 // ---------------------------------------------------------------------------------------------
 const CSS = `
 *{margin:0;padding:0;box-sizing:border-box}
-body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#111;font-size:12px;line-height:1.55}
-.page{width:210mm;margin:0 auto;padding:12mm;page-break-after:always}
-.page:last-child{page-break-after:auto}
-.hd{border-bottom:2px solid #0B7A88;padding-bottom:8px;margin-bottom:12px;display:flex;justify-content:space-between;gap:12px}
-.hd h1{font-size:18px;color:#0B7A88}.hd .sub{color:#555;font-size:11px}
-h2{font-size:13px;color:#0B7A88;border-bottom:1px solid #cfe3e6;padding-bottom:3px;margin:14px 0 6px}
+body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#111;font-size:11.5px;line-height:1.45}
+.sec{page-break-after:always}
+.sec:last-child{page-break-after:auto}
+.sub{color:#555;font-size:11px}
+h2{font-size:13px;color:#0B7A88;border-bottom:1px solid #cfe3e6;padding-bottom:3px;margin:8px 0 4px;break-after:avoid}
 table{width:100%;border-collapse:collapse;margin-bottom:4px}
-th,td{border:1px solid #cfd8dc;padding:4px 7px;text-align:start;vertical-align:top}
+th,td{border:1px solid #cfd8dc;padding:2.5px 7px;text-align:start;vertical-align:top}
 th{background:#eef5f6;font-weight:700}
 .kv{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 12px}
 .kv div span{color:#666;font-size:10.5px;display:block}
-.nr{color:#888}.ft{margin-top:16px;border-top:1px solid #ccc;padding-top:6px;font-size:10px;color:#666}
-.sig{margin-top:26px;display:flex;justify-content:flex-end}.sig div{border-top:1px solid #333;padding-top:4px;min-width:60mm;text-align:center}
+.nr{color:#888}.ft{margin-top:8px;border-top:1px solid #ccc;padding-top:4px;font-size:10px;color:#666}
 .free{font-size:10px;color:#666}
 .al{border:1px solid #c93a44;color:#c93a44;padding:4px 8px;margin-bottom:6px}
-@media print{.page{padding:8mm}}`;
+`;
 
 function pageHTML(m, lang) {
   const L = k => t(k, lang);
@@ -114,9 +113,7 @@ function pageHTML(m, lang) {
   const has = x => str(x) !== '';
   const anyOf = (...ps) => ps.some(p => has(p.od) || has(p.os));
 
-  let h = `<div class="page" dir="${dirOf(lang)}" lang="${lang}">`;
-  h += `<div class="hd"><div><h1>${escHTML(L('report.title'))}</h1><div class="sub">${escHTML(L('report.clinic'))} ${escHTML(str(m.doctor))}${m.clinic && m.clinic.address ? ' · ' + escHTML(m.clinic.address) : ''}${m.clinic && m.clinic.phone ? ' · ' + escHTML(m.clinic.phone) : ''}</div></div><div class="sub">${escHTML(m.generatedOn)}</div></div>`;
-
+  let h = `<div class="sec" dir="${dirOf(lang)}" lang="${lang}">`;
   if (m.patient) {
     h += `<h2>${escHTML(L('report.patient'))}</h2><div class="kv">`
       + `<div><span>${escHTML(L('report.name'))}</span>${v(m.patient.name)}</div>`
@@ -211,7 +208,6 @@ function pageHTML(m, lang) {
   h += `<h2>${escHTML(L('report.followUp'))}</h2><p>${escHTML(L('report.nextVisit'))}: ${dateFmt(fdate)}${has(m.followUp.reason) ? ' · ' + escHTML(L('report.reason')) + ': ' + term(m.followUp.reason) : ''}</p>`;
   if (e && has(e.notes)) h += `<h2>${escHTML(L('report.notes'))}</h2><p>${free(e.notes)}</p>`;
 
-  h += `<div class="sig"><div>${escHTML(L('report.signature'))}</div></div>`;
   h += `<div class="ft">${escHTML(L('report.footer').replace('{d}', m.generatedOn))}${needsFreeNote ? ' &nbsp; * ' + escHTML(L('report.free')) : ''}</div></div>`;
   return h;
 }
@@ -228,8 +224,16 @@ export function describeChangeLang(c, lang) {
   return `${word}: ${shown}${extra}${fav}`;
 }
 
+// One letterhead for the whole document (its header and footer repeat on every page); with both languages
+// it follows the first one and each language starts on its own page.
 export function renderEyeReport(model, langs = ['ar']) {
   const list = (Array.isArray(langs) ? langs : [langs]).filter(l => l === 'ar' || l === 'en');
   const use = list.length ? list : ['ar'];
-  return `<!DOCTYPE html><html dir="${dirOf(use[0])}" lang="${use[0]}"><head><meta charset="UTF-8"><title>${escHTML(t('report.title', use[0]))}</title><style>${CSS}</style></head><body>${use.map(l => pageHTML(model, l)).join('')}</body></html>`;
+  const lang = use[0];
+  const signer = (model.exam && model.exam.doctor) || model.doctor || t('report.signature', lang);
+  const head = letterhead({
+    clinic: model.clinic || {}, lang, title: escHTML(use.map(l => t('report.title', l)).join(' · ')), note: escHTML(model.generatedOn),
+    body: use.map(l => pageHTML(model, l)).join(''), signer: /عبد\s?الستار/.test(signer) ? t('g7.print.padDoctor', lang) : signer
+  });
+  return `<!DOCTYPE html><html dir="${dirOf(lang)}" lang="${lang}"><head><meta charset="UTF-8"><title>${escHTML(t('report.title', lang))}</title><style>${CSS}${LETTERHEAD_CSS}</style></head><body>${head}</body></html>`;
 }

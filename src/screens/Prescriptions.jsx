@@ -8,6 +8,7 @@ import { C } from '../modules/theme/index.js';
 import { trashPut, logAudit } from '../modules/sync/index.js';
 import { t, useLang } from '../modules/i18n/index.js';
 import { tv } from '../modules/i18n/tv.js';
+import { printDoc, getRxHTML, getGlassesHTML, getExamSheetHTML } from '../modules/print/index.js';
 
 const iconBtn = (bg, color, extra = {}) => ({
   background: bg, borderRadius: 8, padding: '6px 10px', color, fontSize: 11,
@@ -34,6 +35,16 @@ export default function Prescriptions({ prescriptions, setRx, patients, doctorNa
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
         <span style={{ color: C.text, fontWeight: 700, fontSize: 16 }}>{t('g6.rx.title', lang)} ({prescriptions.length})</span>
         <Btn small onClick={() => setModal('add')}>{t('g6.rx.new', lang)}</Btn>
+      </div>
+
+      <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>
+        {[
+          ['g7.print.blankRx', () => getRxHTML({}, {}, '', clinic)],
+          ['g7.print.blankGlasses', () => getGlassesHTML({}, {}, '', clinic)],
+          ['g7.print.blankExam', () => getExamSheetHTML(clinic)]
+        ].map(([key, build]) => (
+          <div key={key} onClick={() => printDoc(build())} style={iconBtn(C.purple + '22', C.purple, { flex: 1, textAlign: 'center' })}>🖨️ {t(key, lang)}</div>
+        ))}
       </div>
 
       {prescriptions.map(rx => (
