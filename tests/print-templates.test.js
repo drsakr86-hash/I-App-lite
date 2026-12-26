@@ -2,10 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   getDailyReportHTML, getPatientFileHTML, getRxHTML, getGlassesHTML,
-  getRadiologyHTML, getAccountingReportHTML,
+  getRadiologyHTML, getAccountingReportHTML, getExamSheetHTML,
   getDailyReportHTMLRaw, getPatientFileHTMLRaw
 } from '../src/modules/print/index.js';
 import { escHTML, escDeep, safeTemplate } from '../src/modules/print/escape.js';
+import { nearRefraction } from '../src/modules/print/near.js';
+import { waLink } from '../src/modules/print/letterhead.js';
 
 // ---- escHTML / escDeep / safeTemplate ----
 test('escHTML escapes the five HTML-sensitive characters', () => {
@@ -97,17 +99,37 @@ test('Rx: uses the clinic-owner letterhead when no doctor name (or the owner\'s)
   assert.match(html, /عضو الجمعية الرمدية المصرية/);
 });
 
-test('Rx: uses a plain "طب وجراحة العيون" line for a non-owner doctor name', () => {
-  const html = getRxHTML({ date: '2026-01-01', medicines: 'X' }, PATIENT, 'د. محمد علي', CLINIC);
-  assert.match(html, /<div class="dn">د\. محمد علي<\/div>/);
-  assert.match(html, /<div class="ln">طب وجراحة العيون<\/div>/);
-  assert.doesNotMatch(html, /عضو الجمعية الرمدية المصرية/);
+test('Rx: keeps the clinic letterhead and signs with the doctor who wrote it', () => {
+  const html = getRxHTML({ date: '2026-01-01', medicines: 'X', doctor: 'د. محمد علي' }, PATIENT, 'د. أحمد', CLINIC);
+  assert.match(html, /<div class="lh-sig">د\. محمد علي<\/div>/);
+  assert.match(html, /<div class="lh-nm">د\/ عبد الستار سالم صقر<\/div>/);
+});
+
+test('letterhead: branch data edited in Settings replaces the defaults, escaped once', () => {
+  const html = getRxHTML({ date: '2026-01-01', medicines: '' }, PATIENT, '', { print: { b1Addr: 'شارع <جديد> & آخر', whatsapp: '01000000000' } });
+  assert.match(html, /شارع &lt;جديد&gt; &amp; آخر/);
+  assert.match(html, /<bdi dir="ltr">01000000000<\/bdi>/);
+  assert.equal(waLink('01111480137'), 'https://wa.me/201111480137');
+});
+
+test('glasses Rx: the reading row is distance plus ADD', () => {
+  assert.deepEqual(nearRefraction({ sphR: '-1.50', cylR: '-0.75', axisR: '180', add: '+1.50' }), { sphR: '0.00', cylR: '-0.75', axisR: '180' });
+  assert.deepEqual(nearRefraction({ sphL: 'plano', add: '2' }), { sphL: '+2.00', cylL: '', axisL: '' });
+  assert.deepEqual(nearRefraction({ sphR: '-1.00' }), {});
+  assert.deepEqual(nearRefraction({ add: '+2.00' }), {});
+});
+
+test('blank forms print with no patient data', () => {
+  for (const html of [getRxHTML({}, {}, '', {}), getGlassesHTML({}, {}, '', {}), getExamSheetHTML({})]) {
+    assert.match(html, /\.\.\.\.\./);
+    assert.doesNotMatch(html, /undefined|NaN|Invalid Date/);
+  }
 });
 
 test('Rx: splits each medicine line into a name and a dose on first dash', () => {
   const html = getRxHTML({ date: '2026-01-01', medicines: 'Panadol - 1 tab every 8h\nBrufen' }, PATIENT, '', CLINIC);
-  assert.match(html, /<div class="nm"><span class="i">1\.<\/span>Panadol<\/div><div class="ds" dir="rtl">1 tab every 8h<\/div>/);
-  assert.match(html, /<div class="nm"><span class="i">2\.<\/span>Brufen<\/div>/);
+  assert.match(html, /<div class="nm" dir="auto"><span class="i">1\.<\/span>Panadol<\/div><div class="ds" dir="auto">1 tab every 8h<\/div>/);
+  assert.match(html, /<div class="nm" dir="auto"><span class="i">2\.<\/span>Brufen<\/div>/);
 });
 
 test('Rx: blank medicines produces no med rows but does not throw', () => {
@@ -120,20 +142,20 @@ test('glasses Rx: fills the SPH/CYL/AXIS/IPD cells from the rx object', () => {
   const rx = { date: '2026-01-01', sphR: '-1.00', cylR: '-0.50', axisR: '90', sphL: '-1.25', cylL: '', axisL: '', ipd: '62' };
   const html = getGlassesHTML(rx, PATIENT, 'د. أحمد', CLINIC);
   assert.match(html, /<td class="td-val">-1\.00<\/td>/);
-  assert.match(html, /<td class="td-val" rowspan="2">62<\/td>/);
+  assert.match(html, /<th>I\.P\.D<\/th><td class="td-val">62<\/td>/);
 });
 
-test('glasses Rx: falls back to the seed clinic address/phone when none is given', () => {
+test('glasses Rx: prints the default branches when nothing was edited', () => {
   const html = getGlassesHTML({ date: '2026-01-01' }, PATIENT, 'د. أحمد', {});
-  assert.match(html, /دمنهور - برج المنتزه بجوار حديقة الجمهورية/);
+  assert.match(html, /شارع الجمهورية، برج المنتزه بجوار حديقة الجمهورية/);
 });
 
 test('glasses Rx: ADD and notes lines only render when present', () => {
   const withExtra = getGlassesHTML({ date: '2026-01-01', add: '+1.00', notes: 'راجع بعد شهر' }, PATIENT, 'د. أحمد', CLINIC);
   const without = getGlassesHTML({ date: '2026-01-01' }, PATIENT, 'د. أحمد', CLINIC);
-  assert.match(withExtra, /ADD: <b>\+1\.00<\/b>/);
+  assert.match(withExtra, /<th>ADD<\/th><td class="td-val">\+1\.00<\/td>/);
   assert.match(withExtra, /راجع بعد شهر/);
-  assert.doesNotMatch(without, /ADD:/);
+  assert.match(without, /<th>ADD<\/th><td class="td-val"><\/td>/);
 });
 
 // ---- getRadiologyHTML ----

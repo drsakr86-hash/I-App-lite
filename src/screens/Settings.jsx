@@ -20,6 +20,7 @@ import { notify } from '../modules/ui/dialogs.js';
 import { friendlyError } from '../modules/errors/friendly.js';
 import { pushStaffRole, removeStaffRole } from '../modules/settings/staff-sync.js';
 import LineIcon from '../components/LineIcon.jsx';
+import { PRINT_FIELDS, printInfo } from '../modules/print/letterhead.js';
 
 export default function Settings({
   patients, appointments, prescriptions, exams, visits, doctors, setDoctors, prices, setPrices,
@@ -206,14 +207,12 @@ export default function Settings({
           >{t('g4.common.edit', lang)}</div>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <span style={{ color: C.muted, fontSize: 12 }}>{t('g4.settings.address', lang)}</span>
-            <span style={{ color: C.text, fontSize: 12, fontWeight: 600 }}>{tv(clinic.address) || t('g4.settings.notAdded', lang)}</span>
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <span style={{ color: C.muted, fontSize: 12 }}>{t('g4.settings.phone', lang)}</span>
-            <span style={{ color: C.text, fontSize: 12, fontWeight: 600 }}>{tv(clinic.phone) || t('g4.settings.notAdded', lang)}</span>
-          </div>
+          {[1, 2].map(n => (
+            <div key={n} style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
+              <span style={{ color: C.muted, fontSize: 12 }}>{t(`g7.print.branch${n}Name`, lang)}</span>
+              <span style={{ color: C.text, fontSize: 12, fontWeight: 600, textAlign: 'end' }}>{printInfo(clinic, lang)[`b${n}Addr`]}</span>
+            </div>
+          ))}
         </div>
       </div>
 
@@ -377,22 +376,18 @@ export default function Settings({
       {editClinic && (
         <Modal title={t('g4.settings.editClinicTitle', lang)} onClose={() => setEditClinic(false)}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <Field label={t('g4.settings.clinicAddressLabel', lang)}>
-              <input
-                style={inp()}
-                value={clinicForm.address || ''}
-                onChange={e => setClinicForm(f => ({ ...f, address: e.target.value }))}
-                placeholder={t('g4.settings.addressPh', lang)}
-              />
-            </Field>
-            <Field label={t('g4.settings.phoneLabel', lang)}>
-              <input
-                style={inp()}
-                value={clinicForm.phone || ''}
-                onChange={e => setClinicForm(f => ({ ...f, phone: e.target.value }))}
-                placeholder={t('g4.settings.phonePh', lang)}
-              />
-            </Field>
+            {Object.keys(PRINT_FIELDS).map(field => {
+              const Input = /Addr|Hours/.test(field) ? 'textarea' : 'input';
+              return (
+                <Field key={field} label={t('g7.print.set.' + field, lang)}>
+                  <Input
+                    style={{ ...inp(), resize: 'vertical' }}
+                    value={(clinicForm.print || {})[field] ?? printInfo(clinic, 'ar')[field]}
+                    onChange={e => setClinicForm(f => ({ ...f, print: { ...f.print, [field]: e.target.value } }))}
+                  />
+                </Field>
+              );
+            })}
             <Field label={t('g4.settings.logoLabel', lang)}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 {clinicForm.logo && (

@@ -809,7 +809,7 @@ export default function ImagingCenter({ patients, primary, clinic }) {
                 full
                 onClick={() =>
                   printDoc(
-                    buildStudyPrintHTML(view, { typeName: tv(view.typeName), openFile: t('g6.img.openFileLabel'), reportHeading: t('g6.img.reportHeading') }, dirOf(getLang())),
+                    buildStudyPrintHTML(view, { typeName: tv(view.typeName), openFile: t('g6.img.openFileLabel'), reportHeading: t('g6.img.reportHeading') }, dirOf(getLang()), clinic),
                   )
                 }
               >

@@ -105,9 +105,9 @@ test('print sheet: escapes text, lists sections in order, shows the credit and t
   assert.ok(!html.includes('<img src=x'));
   assert.ok(html.includes('&lt;img src=x'));
   assert.ok(html.includes('a &lt;b&gt; &amp; &quot;c&quot;'));
-  assert.ok(html.includes('د. عبدالستار صقر للعيون والليزر'));
+  assert.ok(html.includes('د/ عبد الستار سالم صقر'));
   assert.ok(html.includes('Condensed from The Wills Eye Manual'));
-  assert.ok(html.includes('دمنهور · 123'));
+  assert.ok(html.includes('wa.me') || html.includes('01111480137'));
   assert.equal((html.match(/class="card"/g) || []).length, 2);
 });
 
