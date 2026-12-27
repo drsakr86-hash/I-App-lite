@@ -1,5 +1,5 @@
 import React, { useState, useEffect, lazy, Suspense } from "react";
-import { getDailyReportHTML, printDoc } from "../modules/print/index.js";
+import { getDailyReportHTML, printDoc, getRxHTML, getGlassesHTML, getExamSheetHTML } from "../modules/print/index.js";
 import { C } from "../modules/theme/index.js";
 import { useDB } from "../modules/data/index.js";
 import { SEED } from "../modules/constants/seed.js";
@@ -245,6 +245,7 @@ export default function App() {
         const html = getDailyReportHTML(localISO(), patients, visits, appointments, primary, clinic);
         printDoc(html);
       },
+      onBlankForm: kind => printDoc(kind === "rx" ? getRxHTML({}, {}, "", clinic) : kind === "glasses" ? getGlassesHTML({}, {}, "", clinic) : getExamSheetHTML(clinic)),
       onPatientClick: (name, p) => {
         if (p && p.id) {
           setPatOpenId(p.id);

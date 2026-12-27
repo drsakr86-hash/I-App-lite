@@ -27,7 +27,7 @@ function StatCard({ C, s }) {
   );
 }
 
-export default function Dashboard({ patients, appointments, visits, primary, onDailyReport, onPatientClick }) {
+export default function Dashboard({ patients, appointments, visits, primary, onDailyReport, onBlankForm, onPatientClick }) {
   const lang = useLang();
   const sync = useSyncStatus();
   const today = new Date().toLocaleDateString(lang === 'en' ? 'en-GB' : 'ar-EG', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
@@ -72,6 +72,12 @@ export default function Dashboard({ patients, appointments, visits, primary, onD
             {sync.offline ? t('g5.dash.offline', lang) : t('g5.dash.live', lang)}
           </div>
         </div>
+      </div>
+
+      <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>
+        {[['rx', 'g7.print.blankRx'], ['glasses', 'g7.print.blankGlasses'], ['exam', 'g7.print.blankExam']].map(([kind, key]) => (
+          <div key={kind} onClick={() => onBlankForm(kind)} style={{ flex: 1, textAlign: 'center', background: C.purple + '22', border: `1px solid ${C.purple}44`, borderRadius: 12, padding: '8px 6px', color: C.purple, fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>🖨️ {t(key, lang)}</div>
+        ))}
       </div>
 
       <PendingRequests />
