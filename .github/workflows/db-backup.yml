@@ -1,0 +1,57 @@
+name: DB Backup
+# نسخة احتياطية يومية لقاعدة بيانات Supabase، مشفّرة بمفتاح age العام.
+# المفتاح الخاص يبقى عندك فقط (ليس في GitHub). شوف docs/BACKUP.md
+on:
+  schedule:
+    - cron: "30 0 * * *"   # كل يوم 02:30 بتوقيت القاهرة تقريبًا
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check secrets
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          AGE_KEY: ${{ secrets.BACKUP_AGE_PUBLIC_KEY }}
+        run: |
+          [ -n "$DB_URL" ] || { echo "::error::SUPABASE_DB_URL غير مضبوط"; exit 1; }
+          [ -n "$AGE_KEY" ] || { echo "::error::BACKUP_AGE_PUBLIC_KEY غير مضبوط"; exit 1; }
+
+      - name: Dump (pg_dump 17 via Docker)
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          docker run --rm -e DB_URL postgres:17 \
+            sh -c 'pg_dump "$DB_URL" --format=custom --no-owner --no-privileges --schema=public' > backup.dump
+
+      - name: Verify dump is readable and not empty
+        run: |
+          SIZE=$(stat -c%s backup.dump)
+          echo "dump size: $SIZE bytes"
+          [ "$SIZE" -gt 10000 ] || { echo "::error::النسخة صغيرة بشكل مريب"; exit 1; }
+          docker run --rm -i postgres:17 pg_restore --list < backup.dump > toc.txt
+          TABLES=$(grep -c " TABLE DATA " toc.txt || true)
+          echo "tables with data: $TABLES"
+          [ "$TABLES" -gt 0 ] || { echo "::error::لا توجد جداول بيانات في النسخة"; exit 1; }
+
+      - name: Encrypt with age
+        env:
+          AGE_KEY: ${{ secrets.BACKUP_AGE_PUBLIC_KEY }}
+        run: |
+          sudo apt-get install -y -qq age
+          age -r "$AGE_KEY" -o "iapp-$(date -u +%Y-%m-%d).dump.age" backup.dump
+          rm -f backup.dump toc.txt
+          ls -la *.age
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iapp-db-backup
+          path: "*.age"
+          retention-days: 30
+          if-no-files-found: error
