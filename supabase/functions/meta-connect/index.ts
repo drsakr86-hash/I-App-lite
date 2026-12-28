@@ -15,6 +15,6 @@ Deno.serve(async (req) => {
   const jwt = (req.headers.get('authorization') || '').replace(/^Bearer /i, '');
   const { data } = await serviceClient().auth.getUser(jwt);
   let body = null; try { body = await req.json(); } catch { /* invalid */ }
-  const r = await handleMetaConnect({ user: data && data.user, body, store: makeStore(), appSecretProof: env('META_APP_SECRET') ? appSecretProof : undefined, version: env('META_GRAPH_VERSION') || undefined });
+  const r = await handleMetaConnect({ user: data && data.user, body, store: makeStore(), appSecretProof: env('META_APP_SECRET') ? appSecretProof : undefined, appId: env('META_APP_ID') || '2186028878942634', appSecret: env('META_APP_SECRET'), version: env('META_GRAPH_VERSION') || undefined });
   return new Response(JSON.stringify(r.body), { status: r.status, headers: { ...cors, 'content-type': 'application/json' } });
 });

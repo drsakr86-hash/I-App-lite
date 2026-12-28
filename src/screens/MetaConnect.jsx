@@ -48,6 +48,7 @@ export default function MetaConnect() {
         <div role="status" style={{ color: C.teal, fontWeight: 700 }}>
           ✓ {t('mc.done', lang)} {done.page.name}
           <div style={{ color: C.muted, fontWeight: 400, direction: 'ltr', textAlign: 'left' }}>{done.subscribed_fields.join(', ')}</div>
+          <div style={{ color: C.text, fontWeight: 400 }}>{t(done.token_saved ? 'mc.saved' : 'mc.notSaved', lang)}</div>
           <div style={{ color: C.text, fontWeight: 400 }}>{t('mc.next', lang)}</div>
         </div>
       )}

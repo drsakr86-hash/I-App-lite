@@ -6,6 +6,15 @@ export function createStore(sb) {
   return {
     rpc,
     async getConfig() { return must(await sb.from('wa_config').select('*').eq('id', 1).maybeSingle(), 'getConfig'); },
+    async getPageToken() {
+      const cfg = must(await sb.from('wa_config').select('page_id').eq('id', 1).maybeSingle(), 'getConfig');
+      if (!cfg || !cfg.page_id) return '';
+      const row = must(await sb.from('meta_page_tokens').select('token').eq('page_id', String(cfg.page_id)).maybeSingle(), 'getPageToken');
+      return row ? row.token : '';
+    },
+    async savePageToken(pageId, token, by) {
+      must(await sb.from('meta_page_tokens').upsert({ page_id: pageId, token, updated_by: by, updated_at: new Date().toISOString() }), 'savePageToken');
+    },
     async getBundle(convId) {
       const row = must(await sb.from('wa_conversations').select('id,status,ai_enabled,flow_state,contact_id,wa_contacts(wa_id,channel,phone,consent,reminders_opt_in)').eq('id', convId).maybeSingle(), 'getBundle');
       if (!row) return null;

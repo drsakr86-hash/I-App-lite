@@ -10,7 +10,13 @@ export const serviceClient = () => createClient(env('SUPABASE_URL'), env('SUPABA
 export const makeStore = () => createStore(serviceClient());
 export const makeMeta = () => env('META_ACCESS_TOKEN') && env('META_PHONE_NUMBER_ID') ? createMetaClient({ token: env("META_ACCESS_TOKEN"), phoneNumberId: env("META_PHONE_NUMBER_ID"), version: env('META_GRAPH_VERSION') || undefined }) : null;
 // Messenger + Instagram replies (one Page access token with pages_messaging + instagram_manage_messages).
-export const makeMessenger = () => env('META_PAGE_TOKEN') ? createMessengerClient({ token: env('META_PAGE_TOKEN'), version: env('META_GRAPH_VERSION') || undefined }) : null;
+// The token saved by "Connect Facebook Page" wins; the META_PAGE_TOKEN secret is the fallback.
+export async function makeMessenger(store) {
+  let token = '';
+  try { token = store ? await store.getPageToken() : ''; } catch (e) { log('page_token_read_failed', { err: String(e && e.message || e).slice(0, 200) }); }
+  token = token || env('META_PAGE_TOKEN');
+  return token ? createMessengerClient({ token, version: env('META_GRAPH_VERSION') || undefined }) : null;
+}
 export const makeLlm = () => env('ANTHROPIC_API_KEY') ? createAnthropicClient({ apiKey: env('ANTHROPIC_API_KEY'), model: env('ANTHROPIC_MODEL') || undefined }) : null;
 // Logs carry ids and error classes only - never message text, names or phone numbers.
 export const log = (event, data) => console.log(JSON.stringify({ event, ...data }));
