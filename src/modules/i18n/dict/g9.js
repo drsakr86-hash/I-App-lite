@@ -1,5 +1,18 @@
 // UI strings of the WhatsApp inbox (g9). Same key set in ar and en.
 export const ar = {
+  "mc.title": "ربط صفحة فيسبوك",
+  "mc.intro": "سجّل الدخول بفيسبوك، واختر صفحة العيادة ليستقبل التطبيق رسائل ماسنجر وإنستجرام ويرد عليها.",
+  "mc.login": "المتابعة باستخدام فيسبوك",
+  "mc.page": "الصفحة",
+  "mc.instagram": "حساب إنستجرام المرتبط",
+  "mc.noInstagram": "لا يوجد حساب مرتبط",
+  "mc.subscribe": "تفعيل استقبال الرسائل لهذه الصفحة",
+  "mc.done": "تم تفعيل الأحداث للصفحة:",
+  "mc.next": "أي رسالة جديدة لهذه الصفحة ستظهر في صندوق الرسائل.",
+  "mc.noPages": "لم يتم منح أي صفحة. أعد تسجيل الدخول واختر الصفحة.",
+  "mc.cancelled": "تم إلغاء تسجيل الدخول.",
+  "mc.sdkBlocked": "تعذّر تحميل تسجيل دخول فيسبوك (قد يمنعه مانع الإعلانات).",
+  "mc.fail": "تعذّر الربط:",
   "g9.wa.title": "واتساب",
   "g9.wa.notInstalled": "صندوق واتساب غير مفعّل بعد. يتم تفعيله بعد اعتماد المالك وتشغيل قاعدة البيانات.",
   "g9.wa.empty": "لا توجد محادثات",
@@ -90,6 +103,19 @@ export const ar = {
 };
 
 export const en = {
+  "mc.title": "Connect Facebook Page",
+  "mc.intro": "Log in with Facebook and choose the clinic Page, so this app can receive and answer its Messenger and Instagram messages.",
+  "mc.login": "Continue with Facebook",
+  "mc.page": "Page",
+  "mc.instagram": "Linked Instagram account",
+  "mc.noInstagram": "None linked",
+  "mc.subscribe": "Subscribe this Page to message webhooks",
+  "mc.done": "Webhooks subscribed for Page:",
+  "mc.next": "New messages sent to this Page will now appear in the inbox.",
+  "mc.noPages": "No Page was granted. Log in again and select the Page.",
+  "mc.cancelled": "Login was cancelled.",
+  "mc.sdkBlocked": "Facebook Login could not load (an ad blocker may be blocking it).",
+  "mc.fail": "Connection failed:",
   "g9.wa.title": "WhatsApp",
   "g9.wa.notInstalled": "The WhatsApp inbox is not enabled yet. It is switched on after the owner approves and the database is set up.",
   "g9.wa.empty": "No conversations",
