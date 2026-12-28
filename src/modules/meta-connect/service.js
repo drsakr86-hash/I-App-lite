@@ -3,7 +3,7 @@ import { getSB } from '../data-access/index.js';
 
 export const META_APP_ID = '2186028878942634';
 // Facebook Login for Business configuration id (dashboard > Facebook Login for Business > Configurations). Empty = plain scopes.
-export const LOGIN_CONFIG_ID = '';
+export const LOGIN_CONFIG_ID = '1600167085359949';
 export const SCOPES = 'public_profile,pages_show_list,pages_manage_metadata,pages_messaging,instagram_basic,instagram_manage_messages';
 
 let sdk;
