@@ -14,5 +14,5 @@
     <string name="mic_denied">اسمح باستخدام الميكروفون من إعدادات التطبيق</string>
     <string name="push_channel">محادثات واتساب المنتظرة</string>
     <string name="push_title">واتساب العيادة</string>
-    <string name="push_text">محادثة تنتظر السكرتارية</string>
+    <string name="push_text">محادثة أو حجز جديد يحتاج متابعة</string>
 </resources>

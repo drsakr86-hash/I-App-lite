@@ -70,9 +70,9 @@ final class Push {
         String key = p.getString("serverKey", null);
         if (key == null || !p.contains("endpoint")) return;
         new GmsRegistration(c, key, (token, problem) -> {
-            // The address changed: the server still has the old one, so show "off" and let staff switch it on again.
-            if (token != null && p.contains("endpoint") && !endpoint(token).equals(p.getString("endpoint", null))) {
-                p.edit().remove("endpoint").apply();
+            // The address changed: keep the new one. The web app sends it to the server at its next start (syncPush).
+            if (token != null && p.contains("endpoint")) {
+                p.edit().putString("endpoint", endpoint(token)).apply();
             }
         }).start();
     }
