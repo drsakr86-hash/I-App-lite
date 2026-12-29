@@ -142,7 +142,7 @@ self.addEventListener("fetch", event => {
 
 // Web Push (WhatsApp chats waiting for staff). The push carries NO data: the text below is fixed, so nothing about a patient reaches the push service.
 self.addEventListener("push", event => {
-  event.waitUntil(self.registration.showNotification("واتساب العيادة", { body: "محادثة تنتظر السكرتارية", tag: "wa-waiting", renotify: true, requireInteraction: true, dir: "rtl", lang: "ar", data: { url: "./" } }));
+  event.waitUntil(self.registration.showNotification("واتساب العيادة", { body: "محادثة أو حجز جديد يحتاج متابعة", tag: "wa-waiting", renotify: true, requireInteraction: true, dir: "rtl", lang: "ar", data: { url: "./" } }));
 });
 self.addEventListener("notificationclick", event => {
   event.notification.close();

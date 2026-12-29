@@ -23,8 +23,22 @@ export async function enablePush() {
   if (!key) throw new Error('push-not-configured');
   const reg = await swReady();
   const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(key) });
+  await saveSubscription(sub);
+}
+function saveSubscription(sub) {
   const j = sub.toJSON();
-  await rpc('wa_push_subscribe', { p_endpoint: j.endpoint, p_p256dh: j.keys && j.keys.p256dh, p_auth: j.keys && j.keys.auth });
+  return rpc('wa_push_subscribe', { p_endpoint: j.endpoint, p_p256dh: j.keys && j.keys.p256dh, p_auth: j.keys && j.keys.auth });
+}
+// At app start: send this device's current address to the server again, so a changed or dropped one heals by itself.
+// Does nothing on a device where alerts were never switched on; never asks for permission; never throws.
+export async function syncPush() {
+  try {
+    if (!pushSupported() || Notification.permission !== 'granted') return false;
+    const sub = await (await swReady()).pushManager.getSubscription();
+    if (!sub) return false;
+    await saveSubscription(sub);
+    return true;
+  } catch { return false; }
 }
 export async function disablePush() {
   const reg = await swReady(); const sub = await reg.pushManager.getSubscription();

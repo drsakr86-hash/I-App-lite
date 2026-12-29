@@ -19,7 +19,7 @@ export async function vapidAuthHeader({ endpoint, publicKey, privateKey, subject
 // -> 'ok' | 'gone' (subscription no longer valid: forget it) | 'error'
 export async function sendPush(sub, vapid, fetchImpl = globalThis.fetch) {
   try {
-    const res = await fetchImpl(sub.endpoint, { method: 'POST', headers: { Authorization: await vapidAuthHeader({ endpoint: sub.endpoint, ...vapid }), TTL: '3600', Urgency: 'high', 'Content-Length': '0' } });
+    const res = await fetchImpl(sub.endpoint, { method: 'POST', headers: { Authorization: await vapidAuthHeader({ endpoint: sub.endpoint, ...vapid }), TTL: '86400', Urgency: 'high', 'Content-Length': '0' } });
     if (res.status === 404 || res.status === 410) return 'gone';
     return res.status >= 200 && res.status < 300 ? 'ok' : 'error';
   } catch { return 'error'; }

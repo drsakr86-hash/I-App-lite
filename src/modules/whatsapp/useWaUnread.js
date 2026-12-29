@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { loadUnreadCount } from './service.js';
 import { withTitleBadge, unreadIncreased } from './model.js';
+import { syncPush } from './push.js';
 
 const POLL_MS = 15000;
 export function useWaUnread(enabled) {
@@ -11,6 +12,7 @@ export function useWaUnread(enabled) {
   useEffect(() => {
     if (!enabled) { prev.current = null; setCount(0); return undefined; }
     let alive = true;
+    syncPush();
     const tick = async () => {
       const n = await loadUnreadCount();
       if (!alive) return;
