@@ -1,5 +1,6 @@
 // Request/worker logic with every dependency injected (store, meta, llm, clock, logger), so it runs in Deno (the Edge Functions) and is
 // unit-tested in Node with fakes. Nothing here touches the network or the database directly.
+import { mediaOf, runMedia } from './media.js';
 import { verifyMetaSignature, safeEqual } from './signature.js';
 import { isOptOut, sanitizeIncoming, isBsuid } from './text.js';
 import { processConversation } from './assistant.js';
@@ -72,6 +73,8 @@ export async function handleWebhook({ rawBody, signature, env, store, kickWorker
           const profile = ((contacts.find(c => (phone && String(c.wa_id) === phone) || (bsuid && c.user_id === bsuid)) || sole || {}).profile) || {};
           const body = textOf(m);
           const r = await store.ingestInbound({ waId: phone || bsuid, phone, bsuid, username: profile.username || null, name: profile.name || (profile.username ? '@' + String(profile.username).replace(/^@/, '') : undefined), wamid: m.id, kind: body ? 'text' : 'other', body: body ? sanitizeIncoming(body, 4000) : otherLabel(m), ts: tsOf(m.timestamp) });
+          const media = mediaOf(m);        // before the duplicate check: a retried delivery must still record the file
+          if (media && store.addMedia) { try { await store.addMedia({ wamid: m.id, ...media }); } catch (e) { log('webhook_media_error', { err: String(e && e.message || e).slice(0, 160) }); } }
           if (r && r.duplicate) continue;
           fresh++;
           const ad = m.referral;           // sent by Meta on the first message after a tap on a WhatsApp ad: keep the ad id, never let it break the chat
@@ -95,6 +98,8 @@ export async function handleWebhook({ rawBody, signature, env, store, kickWorker
           const bsuid = m && isBsuid(m.to_user_id) ? String(m.to_user_id) : null;
           if (!m || !m.id || !(m.to || bsuid)) continue;
           await store.ingestEcho({ to: String(m.to || bsuid), phone: m.to ? String(m.to) : null, bsuid, wamid: m.id, kind: textOf(m) ? 'text' : 'other', body: textOf(m) ? sanitizeIncoming(textOf(m), 4000) : otherLabel(m), ts: tsOf(m.timestamp) });
+          const media = mediaOf(m);        // sent by staff from the phone app
+          if (media && store.addMedia) { try { await store.addMedia({ wamid: m.id, ...media }); } catch (e) { log('webhook_media_error', { err: String(e && e.message || e).slice(0, 160) }); } }
         }
       } else if (ch.field === 'account_update' || ch.field === 'phone_number_quality_update' || ch.field === 'message_template_status_update') {
         log('webhook_account_event', { field: ch.field, event: v.event || v.current_limit || null });
@@ -136,7 +141,7 @@ export async function runWorker({ store, meta, messenger = null, llm, now = () =
   const started = Date.now(), over = () => Date.now() - started > budgetMs;
   const cfg = await store.getConfig();
   const out = { disabled: false, reminders: 0, processed: 0, sent: 0, failed: 0, retried: 0 };
-  if (!cfg || !cfg.enabled) return { ...out, disabled: true };
+  if (!cfg || !cfg.enabled) { await runMedia({ store, meta, log, over }); return { ...out, disabled: true }; }
   await store.reapStuck(); await store.retryPending();
   if (cfg.reminders_enabled || cfg.followups_enabled) out.reminders = await store.enqueueReminders();   // appointment / follow-up / check-up templates
 
@@ -186,6 +191,7 @@ export async function runWorker({ store, meta, messenger = null, llm, now = () =
       await fin(r.outcome, r.id, r.code, r.detail, 60);
     } catch (e) { log('send_error', { id: m.id, err: String(e && e.message || e).slice(0, 160) }); try { await fin('uncertain', null, null, 'worker error while sending'); } catch { /* reaped later */ } }
   }
+  await runMedia({ store, meta, log, over });   // after replies, so downloads never delay them
   return out;
 }
 

@@ -40,3 +40,8 @@ $P -d wa2 -f "$REPO/docs/sql/wa-username-contacts.sql" >/dev/null 2>&1 && echo "
 $P -d wa2 -f "$HERE/username-assertions.sql" 2>&1 | grep -E "NOTICE|ERROR|ASSERT|psql:" | sed "s/^psql:[^ ]* //"
 $P -d wa2 -f "$REPO/docs/sql/wa-username-contacts-rollback.sql" >/dev/null 2>&1 && echo "NOTICE:  username rollback: ok"
 $P -d wa2 -f "$REPO/docs/sql/wa-username-contacts.sql" >/dev/null 2>&1 && echo "NOTICE:  username re-apply: ok"
+
+# wa-media.sql (photos / voice notes, kept 7 days): apply twice and assert
+$P -d wa2 -f "$REPO/docs/sql/wa-media.sql" >/dev/null
+$P -d wa2 -f "$REPO/docs/sql/wa-media.sql" >/dev/null 2>&1 && echo "NOTICE:  media applied (idempotent)"
+$P -d wa2 -f "$HERE/media-assertions.sql" 2>&1 | grep -E "NOTICE|ERROR|ASSERT|psql:" | sed "s/^psql:[^ ]* //"

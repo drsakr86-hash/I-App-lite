@@ -67,6 +67,15 @@ export function createStore(sb) {
       ? rpc('wa_ingest_echo_wa', { p_phone: m.phone, p_bsuid: m.bsuid, p_mid: m.wamid, p_kind: m.kind, p_body: m.body || null, p_ts: m.ts })
       : rpc('wa_ingest_echo', { p_to_wa_id: m.to, p_wamid: m.wamid, p_kind: m.kind, p_body: m.body || null, p_ts: m.ts }),
     recordAdTouch: t => rpc('mkt_record_ad_touch', { p_conv: t.conv, p_wamid: t.wamid, p_source_type: t.sourceType || null, p_source_id: t.sourceId, p_headline: t.headline || null, p_ts: t.ts }),   // docs/sql/marketing-attribution.sql
+    // Incoming media files (docs/sql/wa-media.sql)
+    addMedia: m => rpc('wa_media_add', { p_wamid: m.wamid, p_media_id: m.mediaId, p_mime: m.mime, p_filename: m.filename }),
+    claimMedia: n => rpc('wa_media_claim', { p_limit: n }),
+    mediaDone: (id, path, size, mime) => rpc('wa_media_done', { p_id: id, p_path: path, p_size: size, p_mime: mime }),
+    mediaFailed: (id, permanent) => rpc('wa_media_fail', { p_id: id, p_permanent: permanent }),
+    expiredMedia: n => rpc('wa_media_expired', { p_limit: n }),
+    mediaPurged: ids => rpc('wa_media_purged', { p_ids: ids }),
+    async uploadMedia(path, bytes, mime) { must(await sb.storage.from('wa-media').upload(path, bytes, { contentType: mime, upsert: true }), 'uploadMedia'); },
+    async removeMediaFiles(paths) { must(await sb.storage.from('wa-media').remove(paths), 'removeMedia'); },
     // Messenger / Instagram (docs/sql/messenger-channels.sql)
     ingestInboundCh: m => rpc('wa_ingest_inbound_ch', { p_channel: m.channel, p_ext_id: m.extId, p_profile_name: m.name || null, p_mid: m.mid, p_kind: m.kind, p_body: m.body || null, p_ts: m.ts }),
     ingestEchoCh: m => rpc('wa_ingest_echo_ch', { p_channel: m.channel, p_to: m.to, p_mid: m.mid, p_kind: m.kind, p_body: m.body || null, p_ts: m.ts }),

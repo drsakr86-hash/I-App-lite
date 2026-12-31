@@ -14,6 +14,7 @@ import { askConfirm } from '../modules/ui/dialogs.js';
 import { friendlyError } from '../modules/errors/friendly.js';
 import WaKnowledge from './WaKnowledge.jsx';
 import MetaConnect from './MetaConnect.jsx';
+import WaMedia from './WaMedia.jsx';
 import { draftOutcome } from '../modules/whatsapp/draft.js';
 
 const POLL_MS = 5000;
@@ -51,7 +52,11 @@ export default function WhatsAppInbox({ session }) {
   const sel = state.rows.find(c => c.id === selId) || null;
   const loadThread = useCallback(async () => {
     if (!selId) return;
-    try { setMsgs(await svc.loadMessages(selId)); } catch (e) { logError('whatsapp.thread', e); }
+    try {
+      const rows = await svc.loadMessages(selId);
+      const media = await svc.loadMedia(rows.filter(m => m.kind === 'other').map(m => m.id)).catch(() => ({}));
+      setMsgs(rows.map(m => (media[m.id] ? { ...m, media: media[m.id] } : m)));
+    } catch (e) { logError('whatsapp.thread', e); }
   }, [selId]);
 
   useEffect(() => { pushStatus().then(setPush).catch(() => {}); pushDiagnostics().then(setPushDiag); }, []);
@@ -206,6 +211,7 @@ export default function WhatsAppInbox({ session }) {
                 <div key={m.id} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '86%', background: mine ? C.accent + '22' : C.surface, border: '1px solid ' + (m.status === 'failed' ? C.danger : C.border), borderRadius: 12, padding: '7px 10px' }}>
                   <div style={{ fontSize: 10, color: C.muted, marginBottom: 2 }}>{t('g9.wa.who.' + m.sender, lang)}{m.sent_by ? ' · ' + m.sent_by.split('@')[0] : ''} · {new Date(m.created_at).toLocaleTimeString(lang === 'en' ? 'en-GB' : 'ar-EG', { hour: '2-digit', minute: '2-digit' })}</div>
                   <div style={{ color: C.text, fontSize: 13, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{m.body || (m.kind === 'template' ? '[' + (m.template_name || 'template') + ']' : '[…]')}</div>
+                  {m.media && <WaMedia media={m.media} lang={lang} />}
                   {dk && <div style={{ fontSize: 10, marginTop: 3, color: m.status === 'failed' ? C.danger : C.muted }}>
                     {t('g9.wa.d.' + dk, lang)}{m.status === 'failed' && m.error_code ? ' (' + m.error_code + ')' : ''}
                     {isUncertain(m) && <div>{t('g9.wa.uncertain', lang)}</div>}

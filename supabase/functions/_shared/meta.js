@@ -39,7 +39,24 @@ export function createMetaClient({ token, phoneNumberId, version = GRAPH_DEFAULT
     if (res.ok) return { outcome: 'uncertain', code: 'UNCERTAIN_NO_ID', detail: 'accepted without a message id' };
     return classifyError(res.status, json);
   }
+  // Two steps: ask for the (short-lived) file link, then download it. The token is only ever sent to Meta hosts.
+  async function fetchMedia(mediaId, maxBytes) {
+    const headers = { Authorization: `Bearer ${token}` };
+    const signal = () => AbortSignal.timeout(timeoutMs * 2);
+    const res = await fetchImpl(`https://graph.facebook.com/${version}/${encodeURIComponent(mediaId)}`, { headers, signal: signal() });
+    let info = null; try { info = await res.json(); } catch { /* no body */ }
+    if (!res.ok || !info || !info.url) return { ok: false, code: 'INFO_' + res.status, permanent: res.status === 400 || res.status === 404 };
+    if (Number(info.file_size) > maxBytes) return { ok: false, code: 'TOO_LARGE', permanent: true };
+    let host = ''; try { const u = new URL(info.url); if (u.protocol === 'https:') host = u.hostname; } catch { /* bad url */ }
+    if (!/(^|\.)(fbsbx\.com|facebook\.com|fbcdn\.net|whatsapp\.net)$/.test(host)) return { ok: false, code: 'BAD_HOST', permanent: true };
+    const file = await fetchImpl(info.url, { headers, signal: signal() });
+    if (!file.ok) return { ok: false, code: 'DOWNLOAD_' + file.status, permanent: false };
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (bytes.byteLength > maxBytes) return { ok: false, code: 'TOO_LARGE', permanent: true };
+    return { ok: true, bytes, mime: info.mime_type || null };
+  }
   return {
+    fetchMedia,
     sendText: (to, body) => post({ ...addr(to), type: 'text', text: { body: String(body).slice(0, 4096), preview_url: false } }),
     sendTemplate: (to, name, lang, params = []) => post({ ...addr(to), type: 'template', template: { name, language: { code: lang || 'ar' }, components: params.length ? [{ type: 'body', parameters: params.map(p => ({ type: 'text', text: String(p).slice(0, 200) })) }] : [] } })
   };

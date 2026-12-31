@@ -24,6 +24,15 @@ export async function loadMessages(convId, limit = 200) {
   const rows = wrap(await sb().from('wa_messages').select('id,direction,sender,purpose,kind,body,template_name,status,error_code,error_detail,sent_by,created_at,apt_date,apt_time').eq('conversation_id', convId).order('id', { ascending: false }).limit(limit)) || [];
   return rows.reverse();
 }
+// Photos / voice notes of these messages, by message id. Empty while the wa_media table is absent.
+export async function loadMedia(messageIds) {
+  if (!messageIds.length) return {};
+  const r = await sb().from('wa_media').select('message_id,status,mime,filename,path').in('message_id', messageIds);
+  if (r.error) return {};
+  return Object.fromEntries((r.data || []).map(x => [x.message_id, x]));
+}
+// The bucket is private: a link that works for one hour, issued only to admin/secretary (storage policy).
+export async function mediaUrl(path) { return wrap(await sb().storage.from('wa-media').createSignedUrl(path, 3600)).signedUrl; }
 // Appointments of this contact, for the booking panel (same RLS as the rest of the app: staff only).
 export async function loadAppointments(waId) {
   const tail = String(waId || '').replace(/\D/g, '').slice(-10); if (tail.length < 9) return [];
