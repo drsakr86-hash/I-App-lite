@@ -1,6 +1,13 @@
 // UI strings of the AI scribe panel in the exam form (g10). Same key set in ar and en.
 export const ar = {
   "ai.scribe.title": "المسجّل الذكي",
+  "ai.scan.hint": "أو صوّر الشيت الورقي (غطِّ اسم المريض ورقمه). تُرسَل الصورة إلى Google Gemini ولا تُحفظ. أكّد موافقة المريض أولاً.",
+  "ai.scan.start": "📷 تصوير الشيت الورقي",
+  "inj.va": "النظر",
+  "inj.cmt": "CMT (µm)",
+  "inj.iop": "ضغط العين",
+  "inj.next": "الحقنة القادمة بعد (أسبوع)",
+  "inj.last": "الفترة السابقة (أسبوع):",
   "ai.scribe.hint": "سجّل الكشف وسيملأ الشيت كمسودة تراجعها قبل الحفظ.",
   "ai.scribe.disclosure": "سيُسجَّل الصوت ويُرسَل إلى مزوّد الذكاء الاصطناعي (Google Gemini) ليُفرَّغ كمسودة. لا يُحفظ التسجيل في النظام، والمسودة لا تدخل السجل إلا بعد مراجعتك. تأكيد الموافقة يُسجَّل في الفحص (النسخة + المستخدم + الوقت).",
   "ai.scribe.consent": "المريض وقّع موافقة التسجيل",
@@ -28,6 +35,13 @@ export const ar = {
 };
 export const en = {
   "ai.scribe.title": "AI scribe",
+  "ai.scan.hint": "Or photograph the paper sheet (cover the patient name and number). The photo is sent to Google Gemini and not stored. Confirm the patient consent first.",
+  "ai.scan.start": "📷 Photograph paper sheet",
+  "inj.va": "VA",
+  "inj.cmt": "CMT (µm)",
+  "inj.iop": "IOP",
+  "inj.next": "Next injection in (weeks)",
+  "inj.last": "Previous interval (weeks):",
   "ai.scribe.hint": "Record the visit and the sheet is filled as a draft you review before saving.",
   "ai.scribe.disclosure": "The audio will be recorded and sent to the AI provider (Google Gemini) to be transcribed into a draft. The recording is not stored in the system, and the draft enters the record only after your review. Your consent confirmation is saved on the exam (wording version + user + time).",
   "ai.scribe.consent": "Patient signed recording consent",

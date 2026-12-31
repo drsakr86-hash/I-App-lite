@@ -4,7 +4,7 @@ import { INJ_KEY, INJ_DRUGS, dueInjections, overdueFollowUps, followUpKey, addDa
 
 test('INJ_KEY/INJ_DRUGS: unchanged constants', () => {
   assert.equal(INJ_KEY, 'iapp_injections');
-  assert.deepEqual(INJ_DRUGS, ['Avastin', 'Lucentis', 'Eylea', 'Ozurdex', 'Triamcinolone', 'Vabysmo']);
+  assert.deepEqual(INJ_DRUGS, ['Avastin', 'Lucentis', 'Eylea', 'Ozurdex', 'Triamcinolone', 'Vabysmo', 'Aflibercept 8mg']);
 });
 
 test('dueInjections: only the latest injection per patient+eye counts, and only when its nextDate is within the window', () => {

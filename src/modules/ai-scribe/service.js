@@ -46,3 +46,27 @@ export async function analyzeRecording(blob, today, consent) {
   if (!res.ok) { const e = new Error(body.message || body.error || 'scribe failed'); e.status = res.status; e.code = body.error; throw e; }
   return body;
 }
+
+// Phone photos are several MB: shrink to 2000px JPEG (readable handwriting) before sending.
+async function shrinkPhoto(file) {
+  const bmp = await window.createImageBitmap(file, { imageOrientation: 'from-image' });
+  const k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+  const cv = document.createElement('canvas');
+  cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+  cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+  return new Promise((resolve, reject) => cv.toBlob(b => (b ? resolve(b) : reject(new Error('image'))), 'image/jpeg', 0.85));
+}
+
+export async function analyzeSheetPhoto(file, today, consent) {
+  if (!consentValid(consent)) throw new Error('consent required');
+  const client = sb();
+  const { data } = await client.auth.getSession();
+  const token = data && data.session && data.session.access_token; if (!token) throw new Error('not signed in');
+  const url = String(client.supabaseUrl || '').replace(/\/$/, '') + '/functions/v1/' + SCRIBE_FUNCTION;
+  const photo = await shrinkPhoto(file);
+  const image = await blobToBase64(photo);
+  const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify({ image, mime_type: 'image/jpeg', today, consent: true, consent_version: consent.version }) });
+  let body = {}; try { body = await res.json(); } catch { /* empty */ }
+  if (!res.ok) { const e = new Error(body.message || body.error || 'scan failed'); e.status = res.status; e.code = body.error; throw e; }
+  return body;
+}

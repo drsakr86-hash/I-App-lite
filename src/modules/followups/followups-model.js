@@ -13,7 +13,18 @@
 import { localISO } from '../constants/misc.js';
 
 export const INJ_KEY = 'iapp_injections';
-export const INJ_DRUGS = ['Avastin', 'Lucentis', 'Eylea', 'Ozurdex', 'Triamcinolone', 'Vabysmo'];
+export const INJ_DRUGS = ['Avastin', 'Lucentis', 'Eylea', 'Ozurdex', 'Triamcinolone', 'Vabysmo', 'Aflibercept 8mg'];
+
+// Weeks between the previous injection of this eye and `date` ('' when there is none).
+export function intervalWeeks(list, eye, date, id) {
+  const prev = (list || []).filter(x => x.eye === eye && x.id !== id && x.date && x.date < date).map(x => x.date).sort().pop();
+  return prev ? Math.round((Date.parse(date) - Date.parse(prev)) / (7 * 86400000)) : '';
+}
+// Response over time of one eye: the injections that have a value for `key` (va: decimal; cmt / iop: number), oldest first.
+export function injectionSeries(list, eye, key) {
+  return (list || []).filter(x => x.eye === eye && x.date).sort((a, b) => String(a.date).localeCompare(String(b.date)))
+    .map(x => ({ date: x.date, value: x[key] === '' || x[key] == null ? NaN : Number(x[key]) })).filter(p => Number.isFinite(p.value));
+}
 
 export function dueInjections(list, days) {
   const limit = new Date();

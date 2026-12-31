@@ -6,13 +6,28 @@ import { Field, inp } from '../modules/ui/atoms.jsx';
 import { Btn } from './common.jsx';
 import { sbGet } from '../modules/sync/wiring.js';
 import { localISO, newId } from '../modules/constants/misc.js';
-import { INJ_KEY, INJ_DRUGS } from '../modules/followups/index.js';
+import { INJ_KEY, INJ_DRUGS, intervalWeeks, injectionSeries, addDaysISO } from '../modules/followups/index.js';
 import { saveInjection, deleteInjection } from '../modules/followups/injections.js';
 import { askConfirm, notify } from '../modules/ui/dialogs.js';
 
 // Intravitreal-injection log shown in the patient file's Visits tab. Exact
 // port of the legacy runtime's InjectionsSection (public/legacy/
 // app-runtime.js) -- only consumer is src/screens/patient-file/VisitsTab.jsx.
+// Small response curve; dates run left to right whatever the page direction.
+function Trend({ label, points }) {
+  const vals = points.map(p => p.value), lo = Math.min(...vals), span = Math.max(...vals) - lo || 1;
+  const x = i => 4 + (i * 292) / (points.length - 1), y = v => 44 - ((v - lo) / span) * 40;
+  return (
+    <div style={{ marginBottom: 8 }}>
+      <div style={{ color: C.muted, fontSize: 11 }}>{label}{': '}<bdi dir="ltr">{points[0].value + ' → ' + points[points.length - 1].value}</bdi></div>
+      <svg viewBox="0 0 300 48" style={{ width: '100%', height: 48, direction: 'ltr' }} aria-label={label}>
+        <polyline fill="none" stroke={C.teal} strokeWidth="2" points={points.map((p, i) => x(i) + ',' + y(p.value)).join(' ')} />
+        {points.map((p, i) => <circle key={p.date + i} cx={x(i)} cy={y(p.value)} r="3" fill={C.teal} />)}
+      </svg>
+    </div>
+  );
+}
+
 export default function InjectionsSection({ patient }) {
   const lang = useLang();
   const [list, setList] = useState([]);
@@ -39,6 +54,7 @@ export default function InjectionsSection({ patient }) {
       eye: 'العين اليمنى',
       drug: INJ_DRUGS[0],
       doseNo: mine.length + 1,
+      va: '', cmt: '', iop: '',
       nextDate: '',
       notes: ''
     };
@@ -102,6 +118,29 @@ export default function InjectionsSection({ patient }) {
               </Field>
             </div>
           </div>
+          <div style={{ display: 'flex', gap: 10 }}>
+            <div style={{ flex: 1 }}><Field label={t('inj.va', lang)}>
+              <select style={inp()} value={form.va || ''} onChange={e => setForm(f => ({ ...f, va: e.target.value }))}>
+                <option value="">—</option>
+                {['1.00', '0.9', '0.8', '0.7', '0.6', '0.5', '0.4', '0.3', '0.2', '0.1', 'CF', 'HM', 'PL', 'NPL'].map(x => <option key={x} value={x}>{x}</option>)}
+              </select>
+            </Field></div>
+            <div style={{ flex: 1 }}><Field label={t('inj.cmt', lang)}>
+              <input type="number" min="100" max="1500" style={inp()} value={form.cmt || ''} onChange={e => setForm(f => ({ ...f, cmt: e.target.value }))} />
+            </Field></div>
+            <div style={{ flex: 1 }}><Field label={t('inj.iop', lang)}>
+              <input type="number" min="1" max="80" style={inp()} value={form.iop || ''} onChange={e => setForm(f => ({ ...f, iop: e.target.value }))} />
+            </Field></div>
+          </div>
+          <div>
+            <div style={{ color: C.muted, fontSize: 11, marginBottom: 4 }}>{t('inj.next', lang)}{intervalWeeks(list, form.eye, form.date, form.id) !== '' && ' · ' + t('inj.last', lang) + ' ' + intervalWeeks(list, form.eye, form.date, form.id)}</div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {[4, 6, 8, 10, 12, 16].map(w => {
+                const d = addDaysISO(form.date, w * 7), on = form.nextDate === d;
+                return <span key={w} role="button" onClick={() => setForm(f => ({ ...f, nextDate: d }))} style={{ cursor: 'pointer', fontSize: 12, borderRadius: 8, padding: '5px 10px', border: `1px solid ${on ? C.teal : C.border}`, color: on ? C.teal : C.muted }}>{w}</span>;
+              })}
+            </div>
+          </div>
           <Field label={t('g2.common.notes', lang)}>
             <input style={inp()} value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} placeholder={t('g2.inj.optional', lang)} />
           </Field>
@@ -111,6 +150,10 @@ export default function InjectionsSection({ patient }) {
       {sorted.length === 0 && !form && (
         <div style={{ color: C.muted, fontSize: 12, textAlign: 'center', padding: '10px 0' }}>{t('g2.inj.none', lang)}</div>
       )}
+      {['العين اليمنى', 'العين اليسرى', 'كلتا العينين'].map(eye => ['va', 'cmt'].map(key => {
+        const pts = injectionSeries(list, eye, key);
+        return pts.length < 2 ? null : <Trend key={eye + key} label={tv(eye) + ' · ' + t('inj.' + key, lang)} points={pts} />;
+      }))}
       {sorted.map(x => (
         <div key={x.id} style={{ background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: '9px 11px', marginBottom: 7 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
@@ -121,6 +164,7 @@ export default function InjectionsSection({ patient }) {
             <span style={{ color: C.muted, fontSize: 11 }}>{t('g2.inj.doseNo', lang, { n: x.doseNo || '—' })}{x.nextDate ? ' · ' + t('g2.inj.nextDate', lang, { date: x.nextDate }) : ''}</span>
             <span onClick={() => del(x)} style={{ color: C.danger, fontSize: 11, cursor: 'pointer' }}>{t('g2.common.delete', lang)}</span>
           </div>
+          {(x.va || x.cmt || x.iop) && <div style={{ color: C.text, fontSize: 11, marginTop: 4 }}>{[x.va && t('inj.va', lang) + ' ' + x.va, x.cmt && 'CMT ' + x.cmt, x.iop && t('inj.iop', lang) + ' ' + x.iop].filter(Boolean).join(' · ')}</div>}
           {x.notes && <div style={{ color: C.text, fontSize: 11, marginTop: 4 }}>📝 {x.notes}</div>}
         </div>
       ))}

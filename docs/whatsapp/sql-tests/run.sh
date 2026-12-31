@@ -45,3 +45,10 @@ $P -d wa2 -f "$REPO/docs/sql/wa-username-contacts.sql" >/dev/null 2>&1 && echo "
 $P -d wa2 -f "$REPO/docs/sql/wa-media.sql" >/dev/null
 $P -d wa2 -f "$REPO/docs/sql/wa-media.sql" >/dev/null 2>&1 && echo "NOTICE:  media applied (idempotent)"
 $P -d wa2 -f "$HERE/media-assertions.sql" 2>&1 | grep -E "NOTICE|ERROR|ASSERT|psql:" | sed "s/^psql:[^ ]* //"
+
+# wa-auto-release.sql (handoff chats return to the assistant after 6 quiet hours): apply twice, assert, roll back, re-apply
+$P -d wa2 -f "$REPO/docs/sql/wa-auto-release.sql" >/dev/null
+$P -d wa2 -f "$REPO/docs/sql/wa-auto-release.sql" >/dev/null 2>&1 && echo "NOTICE:  auto-release applied (idempotent)"
+$P -d wa2 -f "$HERE/auto-release-assertions.sql" 2>&1 | grep -E "NOTICE|ERROR|ASSERT|psql:" | sed "s/^psql:[^ ]* //"
+$P -d wa2 -f "$REPO/docs/sql/wa-auto-release-rollback.sql" >/dev/null 2>&1 && echo "NOTICE:  auto-release rollback: ok"
+$P -d wa2 -f "$REPO/docs/sql/wa-auto-release.sql" >/dev/null 2>&1 && echo "NOTICE:  auto-release re-apply: ok"
