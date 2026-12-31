@@ -53,11 +53,21 @@ test('events for another phone number id are ignored', async () => {
   assert.equal((await post(raw, st)).status, 200); assert.equal(st.msgs.length, 0);
 });
 
-test('non-text messages are stored as kind=other without a body; reactions are skipped', async () => {
+test('non-text messages are stored as kind=other with a short label (no media ids); reactions are skipped', async () => {
   const st = fakeStore();
   const v = { contacts: [], messages: [{ id: 'i1', from: '201000000001', timestamp: '1768471200', type: 'image', image: { id: 'x' } }, { id: 'r1', from: '201000000001', timestamp: '1768471200', type: 'reaction', reaction: { emoji: '👍' } }] };
   await post(payload(v), st);
-  assert.equal(st.msgs.length, 1); assert.equal(st.msgs[0].kind, 'other'); assert.equal(st.msgs[0].body, null);
+  assert.equal(st.msgs.length, 1); assert.equal(st.msgs[0].kind, 'other'); assert.equal(st.msgs[0].body, '[صورة]'); assert.ok(!JSON.stringify(st.msgs[0]).includes('"x"'));
+});
+
+test('non-text labels: voice note, document with caption, unsupported', async () => {
+  const st = fakeStore();
+  const v = { contacts: [], messages: [
+    { id: 'a1', from: '201000000001', timestamp: '1768471200', type: 'audio', audio: { id: 'a', voice: true } },
+    { id: 'd1', from: '201000000001', timestamp: '1768471200', type: 'document', document: { id: 'd', filename: 'x.pdf', caption: 'تحليل' } },
+    { id: 'u1', from: '201000000001', timestamp: '1768471200', type: 'unsupported', errors: [{ code: 131051 }] }] };
+  await post(payload(v), st);
+  assert.deepEqual(st.msgs.map(m => [m.kind, m.body]), [['other', '[رسالة صوتية]'], ['other', '[ملف: x.pdf] تحليل'], ['other', '[رسالة غير مدعومة من واتساب]']]);
 });
 
 test('status updates are recorded, with the Meta error code on failures', async () => {
@@ -105,4 +115,20 @@ test('a message without `from` is taken from the single contact, and anything sk
   assert.equal(r2.body.received, 0);
   const sk = logs.find(l => l[0] === 'webhook_message_skipped'); assert.ok(sk);
   assert.doesNotMatch(JSON.stringify(sk), /سري|123/);
+});
+
+test('a message from a WhatsApp ad records the ad id once; plain messages record nothing', async () => {
+  const st = fakeStore(); const touches = []; st.recordAdTouch = async t => { touches.push(t); };
+  const v = msg('ad1', 'عايز احجز'); v.messages[0].referral = { source_type: 'ad', source_id: '120', headline: 'احجز', source_url: 'https://fb.me/x', ctwa_clid: 'SECRETCLID' };
+  await post(payload(v), st); await post(payload(v), st);
+  await post(payload(msg('p1', 'مرحبا', '201000000002')), st);
+  assert.equal(touches.length, 1); assert.equal(touches[0].sourceId, '120'); assert.equal(touches[0].wamid, 'ad1');
+  assert.ok(!JSON.stringify(touches).includes('SECRETCLID'));
+});
+
+test('a failure while recording the ad id never loses the patient message', async () => {
+  const st = fakeStore(); st.recordAdTouch = async () => { throw new Error('db'); };
+  const v = msg('ad2', 'مرحبا'); v.messages[0].referral = { source_type: 'ad', source_id: '120' };
+  const r = await post(payload(v), st);
+  assert.equal(r.status, 200); assert.equal(r.body.received, 1); assert.equal(st.msgs.length, 1);
 });

@@ -24,6 +24,21 @@ const textOf = m => {
   if (m.type === 'interactive') return m.interactive && ((m.interactive.button_reply && m.interactive.button_reply.title) || (m.interactive.list_reply && m.interactive.list_reply.title));
   return null;
 };
+// Short human label for a non-text message (kind stays 'other', so the assistant still hands it to staff). Shape only: never media ids or links.
+const otherLabel = m => {
+  const t = m && m.type, cap = x => (x && x.caption ? ' ' + String(x.caption) : '');
+  let l;
+  if (t === 'image') l = '[صورة]' + cap(m.image);
+  else if (t === 'audio') l = m.audio && m.audio.voice ? '[رسالة صوتية]' : '[ملف صوتي]';
+  else if (t === 'video') l = '[فيديو]' + cap(m.video);
+  else if (t === 'document') l = '[ملف' + (m.document && m.document.filename ? ': ' + String(m.document.filename) : '') + ']' + cap(m.document);
+  else if (t === 'sticker') l = '[ستيكر]';
+  else if (t === 'location') l = '[موقع' + (m.location && m.location.name ? ': ' + String(m.location.name) : '') + ']';
+  else if (t === 'contacts') l = '[جهة اتصال]';
+  else if (t === 'unsupported') l = '[رسالة غير مدعومة من واتساب]';
+  else l = '[رسالة غير نصية' + (t ? ': ' + String(t).slice(0, 20) : '') + ']';
+  return sanitizeIncoming(l, 500);
+};
 const tsOf = s => { const n = Number(s); return Number.isFinite(n) && n > 0 ? new Date(n * 1000).toISOString() : new Date().toISOString(); };
 
 export async function handleWebhook({ rawBody, signature, env, store, kickWorker, log = () => {} }) {
@@ -56,9 +71,14 @@ export async function handleWebhook({ rawBody, signature, env, store, kickWorker
           }
           const profile = ((contacts.find(c => (phone && String(c.wa_id) === phone) || (bsuid && c.user_id === bsuid)) || sole || {}).profile) || {};
           const body = textOf(m);
-          const r = await store.ingestInbound({ waId: phone || bsuid, phone, bsuid, username: profile.username || null, name: profile.name || (profile.username ? '@' + String(profile.username).replace(/^@/, '') : undefined), wamid: m.id, kind: body ? 'text' : 'other', body: body ? sanitizeIncoming(body, 4000) : null, ts: tsOf(m.timestamp) });
+          const r = await store.ingestInbound({ waId: phone || bsuid, phone, bsuid, username: profile.username || null, name: profile.name || (profile.username ? '@' + String(profile.username).replace(/^@/, '') : undefined), wamid: m.id, kind: body ? 'text' : 'other', body: body ? sanitizeIncoming(body, 4000) : otherLabel(m), ts: tsOf(m.timestamp) });
           if (r && r.duplicate) continue;
           fresh++;
+          const ad = m.referral;           // sent by Meta on the first message after a tap on a WhatsApp ad: keep the ad id, never let it break the chat
+          if (ad && ad.source_id && store.recordAdTouch) {
+            try { await store.recordAdTouch({ conv: r.conversation_id, wamid: m.id, sourceType: ad.source_type, sourceId: String(ad.source_id), headline: ad.headline, ts: tsOf(m.timestamp) }); }
+            catch (e) { log('webhook_ad_touch_error', { err: String(e && e.message || e).slice(0, 160) }); }
+          }
           if (body && isOptOut(body)) {      // opt-out is honoured here, independent of the AI/human state of the conversation
             await store.setConsent((r && r.wa_id) || phone || bsuid, null, true, 'chat');
             await store.enqueueText({ conv: r.conversation_id, sender: 'system', purpose: 'reply', body: 'تم إيقاف رسائل التذكير. لو احتجت حاجة تقدر تكلمنا في أي وقت.', idem: 'optout:' + m.id });
@@ -74,7 +94,7 @@ export async function handleWebhook({ rawBody, signature, env, store, kickWorker
         for (const m of (v.message_echoes || [])) {
           const bsuid = m && isBsuid(m.to_user_id) ? String(m.to_user_id) : null;
           if (!m || !m.id || !(m.to || bsuid)) continue;
-          await store.ingestEcho({ to: String(m.to || bsuid), phone: m.to ? String(m.to) : null, bsuid, wamid: m.id, kind: textOf(m) ? 'text' : 'other', body: textOf(m) ? sanitizeIncoming(textOf(m), 4000) : null, ts: tsOf(m.timestamp) });
+          await store.ingestEcho({ to: String(m.to || bsuid), phone: m.to ? String(m.to) : null, bsuid, wamid: m.id, kind: textOf(m) ? 'text' : 'other', body: textOf(m) ? sanitizeIncoming(textOf(m), 4000) : otherLabel(m), ts: tsOf(m.timestamp) });
         }
       } else if (ch.field === 'account_update' || ch.field === 'phone_number_quality_update' || ch.field === 'message_template_status_update') {
         log('webhook_account_event', { field: ch.field, event: v.event || v.current_limit || null });
