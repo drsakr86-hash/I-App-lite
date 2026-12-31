@@ -111,6 +111,9 @@ globalThis.__IAppSupabaseClient.from = table => { const x = b(); if (table === '
 // Values of the fixture records: an edit form legitimately shows the STORED value in its text box (editing translates nothing).
 const STORED_VALUES = new Set();
 (function walk(v) { if (typeof v === 'string') STORED_VALUES.add(v); else if (v && typeof v === 'object') Object.values(v).forEach(walk); })([doctors, users, patients, apts, visits, prescriptions, exams, prices, expenses, recurringExpenses, clinic, imagingOrders, imagingStudies, bookingRequests, SEED]);
+// The Settings boxes for the printed footer hold the Arabic value that gets saved, in both languages (a stored value too).
+const { printInfo } = await import('../../src/modules/print/letterhead.js');
+Object.values(printInfo(clinic, 'ar')).forEach(v => STORED_VALUES.add(v));
 const visible = node => {
   if (node == null) return [];
   if (typeof node === 'string') return [node];
@@ -305,7 +308,7 @@ const { blankBookForm } = await import('../../src/modules/patient-app/model.js')
 const h = React.createElement;
 const stateful = (init, render) => () => h(Stateful, { init, children: render });
 
-add('Dashboard', () => h(Dashboard, { patients, appointments: apts, visits, primary: doctors[0], onDailyReport: noop, onPatientClick: noop }));
+add('Dashboard', () => h(Dashboard, { patients, appointments: apts, visits, primary: doctors[0], onDailyReport: noop, onBlankForm: noop, onPatientClick: noop }));
 add('Patients (filled)', () => h(Patients, { patients, search: '', setSearch: noop, addP: noop, updP: noop, delP: noop, onOpenFile: noop, session: adminSession }), { fill: true });
 add('Patients', () => h(Stateful, { init: '', children: (s, set) => h(Patients, { patients, search: s, setSearch: set, addP: noop, updP: noop, delP: noop, onOpenFile: noop, session: adminSession }) }));
 add('Patients (search, no match)', () => h(Patients, { patients, search: 'zzz', setSearch: noop, addP: noop, updP: noop, delP: noop, onOpenFile: noop, session: adminSession }));
@@ -383,7 +386,9 @@ for (const lang of ['ar', 'en']) {
   for (const [name, fn] of Object.entries(builders)) {
     if (only && !only.test('print ' + name)) continue;
     try {
-      const html = fn();
+      let html = fn();
+      // The full letterhead is bilingual on purpose: leave its Arabic name block out of the English audit.
+      if (lang === 'en') html = String(html).replace(/<div class="lh-ar"[^>]*>(?:<div class="lh-(?:nm|tl)">(?:(?!<\/div>)[\s\S])*<\/div>)*<\/div>/g, '');
       if (typeof html !== 'string' || html.length < 200) { fail(`print ${name} (${lang}): empty`); continue; }
       if (lang === 'en') {
         const runs = arabicRunsIn([stripHtml(html)]);
