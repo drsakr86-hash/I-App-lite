@@ -1,7 +1,7 @@
 // Request/worker logic with every dependency injected (store, meta, llm, clock, logger), so it runs in Deno (the Edge Functions) and is
 // unit-tested in Node with fakes. Nothing here touches the network or the database directly.
 import { verifyMetaSignature, safeEqual } from './signature.js';
-import { isOptOut, sanitizeIncoming } from './text.js';
+import { isOptOut, sanitizeIncoming, isBsuid } from './text.js';
 import { processConversation } from './assistant.js';
 import { parseMessengerPayload } from './messenger.js';
 
@@ -41,23 +41,26 @@ export async function handleWebhook({ rawBody, signature, env, store, kickWorker
     if (ch.field === 'messages' && !(v.messages || []).length && !(v.statuses || []).length) log('webhook_messages_empty', { keys: Object.keys(v).slice(0, 15) });
     try {
       if (ch.field === 'messages') {
-        const names = Object.fromEntries((v.contacts || []).map(c => [String(c.wa_id), c.profile && c.profile.name]));
-        // Sender id: `from`; when it is missing (e.g. a user who hides the phone number) fall back to the single contact's wa_id.
-        const soleContact = (v.contacts || []).length === 1 && /^[0-9]{8,15}$/.test(String(v.contacts[0].wa_id || '')) ? String(v.contacts[0].wa_id) : null;
+        const contacts = v.contacts || [];
+        const sole = contacts.length === 1 ? contacts[0] : null;
+        const phoneOf = x => /^[0-9]{8,15}$/.test(String(x || '')) ? String(x) : null;
+        const bsuidOf = x => isBsuid(x) ? String(x) : null;
         for (const m of (v.messages || [])) {
-          const from = m && (/^[0-9]{8,15}$/.test(String(m.from || '')) ? String(m.from) : soleContact);
-          if (!m || !m.id || !from || m.type === 'reaction' || m.type === 'system') {
+          // A user with a username may hide the phone number: `from` / `wa_id` are then missing and only the BSUID identifies them.
+          const phone = m && (phoneOf(m.from) || phoneOf(sole && sole.wa_id));
+          const bsuid = m && (bsuidOf(m.from_user_id) || bsuidOf(sole && sole.user_id));
+          if (!m || !m.id || !(phone || bsuid) || m.type === 'reaction' || m.type === 'system') {
             // never silent: shape only (field names + type), no text, names or numbers
-            log('webhook_message_skipped', { type: m && m.type, keys: m ? Object.keys(m).slice(0, 15) : [], contactKeys: (v.contacts || []).map(c => Object.keys(c || {}).join('|')).slice(0, 3) });
+            log('webhook_message_skipped', { type: m && m.type, keys: m ? Object.keys(m).slice(0, 15) : [], contactKeys: contacts.map(c => Object.keys(c || {}).join('|')).slice(0, 3) });
             continue;
           }
-          if (!m.from) m.from = from;
+          const profile = ((contacts.find(c => (phone && String(c.wa_id) === phone) || (bsuid && c.user_id === bsuid)) || sole || {}).profile) || {};
           const body = textOf(m);
-          const r = await store.ingestInbound({ waId: String(m.from), name: names[String(m.from)], wamid: m.id, kind: body ? 'text' : 'other', body: body ? sanitizeIncoming(body, 4000) : null, ts: tsOf(m.timestamp) });
+          const r = await store.ingestInbound({ waId: phone || bsuid, phone, bsuid, username: profile.username || null, name: profile.name || (profile.username ? '@' + String(profile.username).replace(/^@/, '') : undefined), wamid: m.id, kind: body ? 'text' : 'other', body: body ? sanitizeIncoming(body, 4000) : null, ts: tsOf(m.timestamp) });
           if (r && r.duplicate) continue;
           fresh++;
           if (body && isOptOut(body)) {      // opt-out is honoured here, independent of the AI/human state of the conversation
-            await store.setConsent(String(m.from), null, true, 'chat');
+            await store.setConsent((r && r.wa_id) || phone || bsuid, null, true, 'chat');
             await store.enqueueText({ conv: r.conversation_id, sender: 'system', purpose: 'reply', body: 'تم إيقاف رسائل التذكير. لو احتجت حاجة تقدر تكلمنا في أي وقت.', idem: 'optout:' + m.id });
             await store.markProcessed(r.conversation_id, r.message_id, null);
           }
@@ -69,8 +72,9 @@ export async function handleWebhook({ rawBody, signature, env, store, kickWorker
         }
       } else if (ch.field === 'smb_message_echoes') {
         for (const m of (v.message_echoes || [])) {
-          if (!m || !m.id || !m.to) continue;
-          await store.ingestEcho({ to: String(m.to), wamid: m.id, kind: textOf(m) ? 'text' : 'other', body: textOf(m) ? sanitizeIncoming(textOf(m), 4000) : null, ts: tsOf(m.timestamp) });
+          const bsuid = m && isBsuid(m.to_user_id) ? String(m.to_user_id) : null;
+          if (!m || !m.id || !(m.to || bsuid)) continue;
+          await store.ingestEcho({ to: String(m.to || bsuid), phone: m.to ? String(m.to) : null, bsuid, wamid: m.id, kind: textOf(m) ? 'text' : 'other', body: textOf(m) ? sanitizeIncoming(textOf(m), 4000) : null, ts: tsOf(m.timestamp) });
         }
       } else if (ch.field === 'account_update' || ch.field === 'phone_number_quality_update' || ch.field === 'message_template_status_update') {
         log('webhook_account_event', { field: ch.field, event: v.event || v.current_limit || null });

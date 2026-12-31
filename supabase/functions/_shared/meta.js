@@ -4,8 +4,10 @@
 //   retry      Meta answered with a transient error => the message was NOT accepted, safe to try again later
 //   failed     permanent error (window closed, bad number, template problem, auth)
 //   uncertain  no usable answer (timeout / network / 5xx without a body): it MAY have been sent => never auto-retried
+import { isBsuid } from './text.js';
 export const TRANSIENT_CODES = new Set([1, 2, 4, 17, 80007, 130429, 131016, 131056, 133016, 131000]);
 export const GRAPH_DEFAULT = 'v23.0';
+const addr = to => isBsuid(to) ? { recipient: to } : { to };   // username-only users are addressed by BSUID
 
 export function classifyError(status, body) {
   const code = body && body.error && Number(body.error.code);
@@ -38,7 +40,7 @@ export function createMetaClient({ token, phoneNumberId, version = GRAPH_DEFAULT
     return classifyError(res.status, json);
   }
   return {
-    sendText: (to, body) => post({ to, type: 'text', text: { body: String(body).slice(0, 4096), preview_url: false } }),
-    sendTemplate: (to, name, lang, params = []) => post({ to, type: 'template', template: { name, language: { code: lang || 'ar' }, components: params.length ? [{ type: 'body', parameters: params.map(p => ({ type: 'text', text: String(p).slice(0, 200) })) }] : [] } })
+    sendText: (to, body) => post({ ...addr(to), type: 'text', text: { body: String(body).slice(0, 4096), preview_url: false } }),
+    sendTemplate: (to, name, lang, params = []) => post({ ...addr(to), type: 'template', template: { name, language: { code: lang || 'ar' }, components: params.length ? [{ type: 'body', parameters: params.map(p => ({ type: 'text', text: String(p).slice(0, 200) })) }] : [] } })
   };
 }

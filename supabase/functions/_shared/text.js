@@ -79,3 +79,6 @@ export const toWhatsAppBold = s => String(s || '').replace(/\*\*([^*\n]+?)\*\*/g
 export const toPlainText = s => String(s || '').replace(/\*{1,2}([^*\n]+?)\*{1,2}/g, '$1').replace(/^#{1,6}\s+/gm, '');
 // Egyptian mobile typed by a patient (any digits, +20 / 0020 prefix, Arabic digits) -> 01xxxxxxxxx, or '' when it is not one.
 export const egyptMobile = s => { const p = normPhone(asciiDigits(s)); return /^01[0125][0-9]{8}$/.test(p) ? p : ''; };
+
+// WhatsApp business-scoped user id: identifies a user who has a username and no visible phone number.
+export const isBsuid = s => /^[A-Z]{2}\.(ENT\.)?[A-Za-z0-9]{1,128}$/.test(String(s || ''));

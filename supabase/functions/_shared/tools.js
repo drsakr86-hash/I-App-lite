@@ -4,7 +4,7 @@
 //   * appointments are referred to by opaque per-conversation refs (A1, A2...) created by list_my_appointments after a name check;
 //   * writes are only PROPOSED here (stored in conversations.flow_state.pending). They are executed by assistant.js when the PATIENT's
 //     next message is an explicit yes - model output alone can never create, change or cancel an appointment.
-import { cleanPatientName, egyptMobile, firstToken, normArabic, sanitizeIncoming } from './text.js';
+import { cleanPatientName, egyptMobile, firstToken, isBsuid, normArabic, sanitizeIncoming } from './text.js';
 import { CLINICS, DEFAULT_DOCTOR, DEFAULT_VISIT_TYPE, WEEK_DAY_NAMES, addDaysISO, availableSlots, clinicDays, clinicNow, findClinic, isISODate, isScheduledSlot, isoDow, normTime, BOOKING_DAYS_AHEAD } from './schedule.js';
 import { getInfo, INFO_TOPICS } from './clinicinfo.js';
 
@@ -53,8 +53,10 @@ export const TOOL_DEFINITIONS = [
 // Messenger / Instagram: the sender id is NOT a phone number, so nothing can be looked up, cancelled or moved by it. Only a booking
 // REQUEST is possible, with the mobile number the patient types; the secretary calls that number to confirm.
 const PHONE_LESS_BLOCKED = new Set(['list_my_appointments', 'propose_cancel', 'propose_reschedule']);
-export function toolDefinitionsFor(channel = 'whatsapp') {
-  if (channel === 'whatsapp') return TOOL_DEFINITIONS;
+// phoneless: Messenger / Instagram, or a WhatsApp user who has a username and no visible number.
+export const isPhoneless = (channel, waId) => (channel || 'whatsapp') !== 'whatsapp' || isBsuid(waId);
+export function toolDefinitionsFor(channel = 'whatsapp', waId = null) {
+  if (!isPhoneless(channel, waId)) return TOOL_DEFINITIONS;
   return TOOL_DEFINITIONS.filter(t => !PHONE_LESS_BLOCKED.has(t.name)).map(t => t.name !== 'propose_booking' ? t : {
     ...t,
     description: 'اقتراح طلب حجز بعد ما المريض يحدد العيادة والتاريخ والوقت ويقول اسمه بالكامل ورقم موبايله. ده مجرد اقتراح: النظام هيطلب من المريض التأكيد بنفسه، والسكرتارية هتتصل بالرقم لتأكيد الموعد. ممنوع تقول إن الحجز تم.',
@@ -69,7 +71,8 @@ export const describeSlot = (clinic, date, time) => `${clinic.name} — ${dayLab
 export function createToolRuntime(ctx) {
   const tz = ctx.config.clinic_tz || 'Africa/Cairo';
   const channel = ctx.channel || 'whatsapp';
-  const definitions = toolDefinitionsFor(channel), allowed = new Set(definitions.map(d => d.name));
+  const phoneless = isPhoneless(channel, ctx.waId);
+  const definitions = toolDefinitionsFor(channel, ctx.waId), allowed = new Set(definitions.map(d => d.name));
   const nowDate = () => (ctx.now ? ctx.now() : new Date());
   const takenFor = async (clinic, date) => (await ctx.store.takenTimes(clinic.code, date)).map(normTime).filter(Boolean);
 
@@ -96,8 +99,8 @@ export function createToolRuntime(ctx) {
 
     async propose_booking({ clinic: c, date, time, patient_name, visit_type, phone: typedPhone }) {
       const clinic = findClinic(c); if (!clinic) return { error: 'UNKNOWN_CLINIC' };
-      const phone = channel === 'whatsapp' ? null : egyptMobile(typedPhone);
-      if (channel !== 'whatsapp' && !phone) return { error: 'PHONE_REQUIRED', hint: 'اطلب رقم موبايل مصري صحيح (11 رقم يبدأ بـ 01) عشان السكرتارية تأكد الموعد' };
+      const phone = phoneless ? egyptMobile(typedPhone) : null;
+      if (phoneless && !phone) return { error: 'PHONE_REQUIRED', hint: 'اطلب رقم موبايل مصري صحيح (11 رقم يبدأ بـ 01) عشان السكرتارية تأكد الموعد' };
       if (!isISODate(date)) return { error: 'INVALID_DATE' };
       const t = normTime(time); if (!t) return { error: 'INVALID_TIME' };
       const name = cleanPatientName(patient_name); if (!name) return { error: 'NAME_REQUIRED', hint: 'اطلب الاسم بالكامل' };

@@ -21,7 +21,7 @@ export function filterConversations(list, { filter = 'all', search = '', me = ''
     if (filter === 'mine' && (!me || String(c.assigned_to || '').toLowerCase() !== String(me).toLowerCase())) return false;
     if (filter === 'failed' && !failedIds.has(c.id)) return false;
     if (!q) return true;
-    const name = foldText(c.contact && c.contact.profile_name), wa = String(c.contact && c.contact.wa_id || '');
+    const name = foldText([c.contact && c.contact.profile_name, c.contact && c.contact.username].filter(Boolean).join(' ')), wa = String(c.contact && c.contact.wa_id || '');
     return name.includes(q) || (digits.length >= 3 && wa.includes(digits)) || foldText(c.last_preview).includes(q);
   }).sort((a, b) => new Date(b.last_message_at || 0) - new Date(a.last_message_at || 0));
 }
@@ -76,6 +76,9 @@ export function buildErrorRows({ audits = [], failed = [], retrying = [] } = {})
 export const channelOf = c => (c && c.contact && c.contact.channel) || 'whatsapp';
 export const CHANNEL_COLOR = { whatsapp: '#25D366', messenger: '#0084FF', instagram: '#C13584' };
 // Number used to find this person's appointments: the WhatsApp number, or the mobile a Messenger/Instagram patient typed (may be none).
-export const lookupPhone = c => channelOf(c) === 'whatsapp' ? String(c && c.contact && c.contact.wa_id || '') : String(c && c.contact && c.contact.phone || '');
+// A WhatsApp user with a username may hide the number: wa_id is then an opaque id ("EG.…"), never a phone.
+export const hasHiddenNumber = c => channelOf(c) === 'whatsapp' && /^[A-Z]{2}\./.test(String(c && c.contact && c.contact.wa_id || ''));
+export const usernameOf = c => { const u = String(c && c.contact && c.contact.username || '').replace(/^@/, ''); return u ? '@' + u : ''; };
+export const lookupPhone = c => channelOf(c) === 'whatsapp' && !hasHiddenNumber(c) ? String(c && c.contact && c.contact.wa_id || '') : String(c && c.contact && c.contact.phone || '');
 // Label when the patient's name is unknown (Messenger/Instagram do not send it): never show a page-scoped id as if it were a phone.
-export const contactLabel = (c, chName) => (c && c.contact && c.contact.profile_name) || (channelOf(c) === 'whatsapp' ? maskWa(c && c.contact && c.contact.wa_id) : chName + ' #' + String(c && c.contact && c.contact.wa_id || '').slice(-4));
+export const contactLabel = (c, chName) => (c && c.contact && c.contact.profile_name) || (hasHiddenNumber(c) ? usernameOf(c) || chName + ' #' + String(c.contact.wa_id).slice(-4) : channelOf(c) === 'whatsapp' ? maskWa(c && c.contact && c.contact.wa_id) : chName + ' #' + String(c && c.contact && c.contact.wa_id || '').slice(-4));

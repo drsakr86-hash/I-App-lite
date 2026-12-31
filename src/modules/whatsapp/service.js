@@ -12,7 +12,8 @@ const wrap = r => { if (r.error) { const e = new Error(r.error.message); e.code 
 export async function loadConversations(limit = 200) {
   try {
     const q = cols => sb().from('wa_conversations').select('id,status,ai_enabled,assigned_to,unread_count,last_message_at,last_inbound_at,last_preview,handoff_reason,wa_contacts(' + cols + ')').order('last_message_at', { ascending: false, nullsFirst: false }).limit(limit);
-    let res = await q('id,wa_id,profile_name,consent,reminders_opt_in,channel,phone');
+    let res = await q('id,wa_id,profile_name,consent,reminders_opt_in,channel,phone,username');
+    if (res.error && isMissingColumn(res.error)) res = await q('id,wa_id,profile_name,consent,reminders_opt_in,channel,phone');   // username migration not applied yet
     if (res.error && isMissingColumn(res.error)) res = await q('id,wa_id,profile_name,consent,reminders_opt_in');   // Messenger migration not applied yet
     const rows = wrap(res) || [];
     const failed = wrap(await sb().from('wa_messages').select('conversation_id').eq('direction', 'out').eq('status', 'failed').gte('created_at', new Date(Date.now() - 7 * 86400000).toISOString()).limit(500)) || [];

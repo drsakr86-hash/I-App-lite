@@ -5,7 +5,7 @@ import { C } from '../modules/theme/index.js';
 import { t, useLang, dirOf } from '../modules/i18n/index.js';
 import { logError } from '../services/logger.js';
 import {
-  filterConversations, FILTERS, ownerOf, windowOpen, windowLeftMin, deliveryKey, canRetry, isUncertain, bookingState, newClientId, buildErrorRows, channelOf, CHANNEL_COLOR, lookupPhone, contactLabel
+  filterConversations, FILTERS, ownerOf, windowOpen, windowLeftMin, deliveryKey, canRetry, isUncertain, bookingState, newClientId, buildErrorRows, channelOf, CHANNEL_COLOR, lookupPhone, contactLabel, hasHiddenNumber, usernameOf
 } from '../modules/whatsapp/model.js';
 import * as svc from '../modules/whatsapp/service.js';
 import { pushStatus, enablePush, disablePush, pushDiagnostics } from '../modules/whatsapp/push.js';
@@ -183,9 +183,9 @@ export default function WhatsAppInbox({ session }) {
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <button onClick={() => setSelId(null)} style={btn()}>{lang === 'en' ? '←' : '→'} {t('g9.wa.back', lang)}</button>
             <div style={{ fontWeight: 700, color: C.text }}>{contactLabel(sel, t('g9.wa.ch.' + channelOf(sel), lang))}</div>
-            {channelOf(sel) === 'whatsapp'
+            {channelOf(sel) === 'whatsapp' && !hasHiddenNumber(sel)
               ? <div style={{ color: C.muted, fontSize: 11, direction: 'ltr' }}>{sel.contact && sel.contact.wa_id}</div>
-              : <>{pill(CHANNEL_COLOR[channelOf(sel)], t('g9.wa.ch.' + channelOf(sel), lang), 'ch')}<div style={{ color: C.muted, fontSize: 11 }} title={t('g9.wa.typedPhone', lang)}>{sel.contact && sel.contact.phone ? <span style={{ direction: 'ltr', unicodeBidi: 'embed' }}>📞 {sel.contact.phone}</span> : t('g9.wa.noPhoneYet', lang)}</div></>}
+              : <>{pill(CHANNEL_COLOR[channelOf(sel)], t('g9.wa.ch.' + channelOf(sel), lang), 'ch')}{usernameOf(sel) && <div style={{ color: C.muted, fontSize: 11, direction: 'ltr' }}>{usernameOf(sel)}</div>}<div style={{ color: C.muted, fontSize: 11 }} title={t('g9.wa.typedPhone', lang)}>{sel.contact && sel.contact.phone ? <span style={{ direction: 'ltr', unicodeBidi: 'embed' }}>📞 {sel.contact.phone}</span> : t('g9.wa.noPhoneYet', lang)}</div></>}
             {pill(ownerColor(owner), t('g9.wa.owner.' + owner, lang), 'o')}
             {sel.handoff_reason && pill(sel.handoff_reason === 'urgent' ? C.danger : C.muted, t('g9.wa.reason.' + sel.handoff_reason, lang) === 'g9.wa.reason.' + sel.handoff_reason ? t('g9.wa.reason.other', lang) : t('g9.wa.reason.' + sel.handoff_reason, lang), 'r')}
           </div>

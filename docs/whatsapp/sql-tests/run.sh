@@ -33,3 +33,10 @@ $P -d wa2 -f "$HERE/messenger-assertions.sql" 2>&1 | grep -E "NOTICE|ERROR|ASSER
 $P -d wa2 -f "$REPO/docs/sql/messenger-channels-rollback.sql" >/dev/null && echo "NOTICE:  messenger rollback: ok"
 $P -d wa2 -tAc "select count(*) from information_schema.columns where table_name='wa_contacts' and column_name='channel'" | grep -qx 0 && echo "NOTICE:  messenger rollback: clean"
 $P -d wa2 -f "$REPO/docs/sql/messenger-channels.sql" >/dev/null && echo "NOTICE:  messenger re-apply after rollback: ok"
+
+# wa-username-contacts.sql (WhatsApp users without a visible number): apply twice, assert, roll back, re-apply
+$P -d wa2 -f "$REPO/docs/sql/wa-username-contacts.sql" >/dev/null
+$P -d wa2 -f "$REPO/docs/sql/wa-username-contacts.sql" >/dev/null 2>&1 && echo "NOTICE:  username-contacts applied (idempotent)"
+$P -d wa2 -f "$HERE/username-assertions.sql" 2>&1 | grep -E "NOTICE|ERROR|ASSERT|psql:" | sed "s/^psql:[^ ]* //"
+$P -d wa2 -f "$REPO/docs/sql/wa-username-contacts-rollback.sql" >/dev/null 2>&1 && echo "NOTICE:  username rollback: ok"
+$P -d wa2 -f "$REPO/docs/sql/wa-username-contacts.sql" >/dev/null 2>&1 && echo "NOTICE:  username re-apply: ok"
