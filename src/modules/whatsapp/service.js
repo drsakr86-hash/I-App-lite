@@ -11,8 +11,9 @@ const wrap = r => { if (r.error) { const e = new Error(r.error.message); e.code 
 
 export async function loadConversations(limit = 200) {
   try {
-    const q = cols => sb().from('wa_conversations').select('id,status,ai_enabled,assigned_to,unread_count,last_message_at,last_inbound_at,last_preview,handoff_reason,wa_contacts(' + cols + ')').order('last_message_at', { ascending: false, nullsFirst: false }).limit(limit);
-    let res = await q('id,wa_id,profile_name,consent,reminders_opt_in,channel,phone,username');
+    const q = (cols, extra = '') => sb().from('wa_conversations').select(extra + 'id,status,ai_enabled,assigned_to,unread_count,last_message_at,last_inbound_at,last_preview,handoff_reason,wa_contacts(' + cols + ')').order('last_message_at', { ascending: false, nullsFirst: false }).limit(limit);
+    let res = await q('id,wa_id,profile_name,consent,reminders_opt_in,channel,phone,username', 'needs_reply,');
+    if (res.error && isMissingColumn(res.error)) res = await q('id,wa_id,profile_name,consent,reminders_opt_in,channel,phone,username');   // auto-release migration not applied yet
     if (res.error && isMissingColumn(res.error)) res = await q('id,wa_id,profile_name,consent,reminders_opt_in,channel,phone');   // username migration not applied yet
     if (res.error && isMissingColumn(res.error)) res = await q('id,wa_id,profile_name,consent,reminders_opt_in');   // Messenger migration not applied yet
     const rows = wrap(res) || [];

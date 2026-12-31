@@ -4,7 +4,8 @@ import { C } from '../../modules/theme/index.js';
 import { useLang, t } from '../../modules/i18n/index.js';
 import { localISO } from '../../modules/constants/misc.js';
 import { draftRows, defaultSelection, applyDraft, formatClock, SCRIBE_MAX_SECONDS, buildConsent } from '../../modules/ai-scribe/model.js';
-import { recorderSupported, startRecording, analyzeRecording } from '../../modules/ai-scribe/service.js';
+import { recorderSupported, startRecording, analyzeRecording, analyzeSheetPhoto } from '../../modules/ai-scribe/service.js';
+import { isEnabled } from '../../modules/feature-flags/index.js';
 import { friendlyError } from '../../modules/errors/friendly.js';
 
 // AI scribe card at the top of ExamForm: record -> server draft -> doctor ticks rows -> applied to the form.
@@ -50,6 +51,17 @@ export default function ScribePanel({ form, onApply, by = '' }) {
       setDraft(d); setRows(rs); setSel(defaultSelection(rs)); setPhase('review');
     } catch (e) { setErr(friendlyError(e, lang)); setPhase('error'); }
   }
+  const scan = async e => {
+    const file = e.target.files && e.target.files[0]; e.target.value = '';
+    if (!file) return;
+    setErr(''); setPhase('analyzing');
+    consentRef.current = buildConsent({ by, version: 'sheet-photo-consent-v1' });
+    try {
+      const d = await analyzeSheetPhoto(file, localISO(), consentRef.current);
+      const rs = draftRows(formRef.current, d);
+      setDraft(d); setRows(rs); setSel(defaultSelection(rs)); setPhase('review');
+    } catch (x) { setErr(friendlyError(x, lang)); setPhase('error'); }
+  };
   const apply = () => {
     const res = applyDraft(formRef.current, rows, sel, { model: draft && draft.model, at: new Date().toISOString(), consent: consentRef.current });
     if (res.applied) onApply(res.form);
@@ -59,7 +71,8 @@ export default function ScribePanel({ form, onApply, by = '' }) {
 
   const box = { background: C.card, border: `1px solid ${C.accent}33`, borderRadius: 12, padding: 12, marginBottom: 14 };
   const small = { color: C.muted, fontSize: 11 };
-  if (!recorderSupported()) return null;
+  const canRecord = recorderSupported(), canScan = isEnabled('paper_scan');
+  if (!canRecord && !canScan) return null;
 
   return (
     <div style={box}>
@@ -76,7 +89,16 @@ export default function ScribePanel({ form, onApply, by = '' }) {
             <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />
             {t('ai.scribe.consent', lang)}
           </label>
-          <Btn full color={consent && by ? undefined : C.muted} onClick={consent && by ? start : undefined}>{t('ai.scribe.start', lang)}</Btn>
+          {canRecord && <Btn full color={consent && by ? undefined : C.muted} onClick={consent && by ? start : undefined}>{t('ai.scribe.start', lang)}</Btn>}
+          {canScan && (
+            <>
+              <div style={small}>{t('ai.scan.hint', lang)}</div>
+              <label style={{ display: 'block', textAlign: 'center', border: `1px solid ${C.border}`, borderRadius: 10, padding: '9px 0', fontSize: 13, fontWeight: 700, cursor: consent && by ? 'pointer' : 'default', opacity: consent && by ? 1 : 0.5 }}>
+                {t('ai.scan.start', lang)}
+                <input type="file" accept="image/*" capture="environment" disabled={!(consent && by)} onChange={scan} style={{ display: 'none' }} />
+              </label>
+            </>
+          )}
         </div>
       )}
 

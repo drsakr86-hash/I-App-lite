@@ -12,11 +12,19 @@ export function ownerOf(conv) {
   return conv.status === 'ai' && conv.ai_enabled ? 'ai' : 'human';
 }
 
-export const FILTERS = ['all', 'unread', 'handoff', 'mine', 'failed'];
+// The patient spoke last. needs_reply comes from wa-auto-release.sql; before it is applied the timestamps are the fallback.
+export function needsReply(c) {
+  if (!c || c.status === 'closed') return false;
+  if (typeof c.needs_reply === 'boolean') return c.needs_reply;
+  return !!c.last_inbound_at && new Date(c.last_inbound_at) >= new Date(c.last_message_at || 0);
+}
+
+export const FILTERS = ['all', 'unread', 'noreply', 'handoff', 'mine', 'failed'];
 export function filterConversations(list, { filter = 'all', search = '', me = '', failedIds = new Set() } = {}) {
   const q = foldText(search), digits = q.replace(/\D/g, '');
   return (list || []).filter(c => {
     if (filter === 'unread' && !(c.unread_count > 0)) return false;
+    if (filter === 'noreply' && !needsReply(c)) return false;
     if (filter === 'handoff' && ownerOf(c) !== 'human') return false;
     if (filter === 'mine' && (!me || String(c.assigned_to || '').toLowerCase() !== String(me).toLowerCase())) return false;
     if (filter === 'failed' && !failedIds.has(c.id)) return false;

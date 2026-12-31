@@ -126,6 +126,23 @@ export function sanitizeScribe(raw, today) {
   return { transcript: clean(o.transcript, 20000), fields, evidence, warnings: warnings.slice(0, 20) };
 }
 
+// Photo of a handwritten exam sheet -> the same draft, same review by the doctor. The photo is not stored.
+export const SCAN_MIME = ['image/jpeg', 'image/png', 'image/webp'];
+export const SCAN_MAX_IMAGE_BYTES = 6 * 1024 * 1024;
+export const SCAN_SYSTEM = [
+  'أنت مساعد تسجيل طبي في عيادة عيون في مصر. أمامك صورة شيت كشف ورقي مكتوب بخط اليد (عربي وإنجليزي واختصارات طب العيون).',
+  'مهمتك: نقل المكتوب كما هو إلى transcript، ثم ملء حقول شيت الفحص العام كمسودة يراجعها الطبيب. "التسجيل" و"الكلام" في القواعد التالية يعنيان الورقة.',
+  'أي كلمة أو رقم غير مقروء بوضوح: اترك الحقل فارغًا وأضف تحذيرًا، ولا تخمّن.',
+  ...SCRIBE_SYSTEM.split('\n').slice(2) // the same field rules as the recording
+].join('\n');
+export function buildScanRequest({ imageBase64, mimeType, today }) {
+  return {
+    systemInstruction: { parts: [{ text: SCAN_SYSTEM }] },
+    contents: [{ role: 'user', parts: [{ inline_data: { mime_type: mimeType, data: imageBase64 } }, { text: 'تاريخ اليوم ' + today + '. انقل الشيت المصوّر واملأ الحقول حسب القواعد. أعد JSON فقط.' }] }],
+    generationConfig: { temperature: 0, responseMimeType: 'application/json', responseSchema: SCRIBE_SCHEMA }
+  };
+}
+
 const json = (status, body) => ({ status, body });
 const isIsoDay = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
 
@@ -137,6 +154,15 @@ export async function handleScribe({ user, body, store, gemini, todayFallback = 
   if (!gemini) return json(503, { error: 'NOT_CONFIGURED', message: 'مفتاح Gemini غير مضبوط على الخادم بعد.' });
   const b = body && typeof body === 'object' ? body : {};
   const mimeType = String(b.mime_type || '').split(';')[0].trim().toLowerCase();
+  if (typeof b.image === 'string') {
+    const image = b.image.replace(/^data:[^,]*,/, '');
+    if (b.consent !== true) return json(400, { error: 'NO_CONSENT', message: 'يلزم تأكيد موافقة المريض على إرسال صورة الشيت.' });
+    if (!SCAN_MIME.includes(mimeType) || !image || !/^[A-Za-z0-9+/]+=*$/.test(image)) return json(400, { error: 'invalid request' });
+    if (image.length * 0.75 > SCAN_MAX_IMAGE_BYTES) return json(413, { error: 'TOO_LARGE', message: 'الصورة أكبر من المسموح.' });
+    const day = isIsoDay(b.today) ? b.today : todayFallback();
+    try { const out = await gemini.generateJson(buildScanRequest({ imageBase64: image, mimeType, today: day })); return json(200, { ok: true, model: gemini.model, ...sanitizeScribe(out, day) }); }
+    catch (e) { return json(502, { error: 'AI_FAILED', message: 'تعذّرت قراءة الصورة الآن، حاول مرة أخرى.', detail: String(e && e.message || e).slice(0, 200) }); }
+  }
   const audio = typeof b.audio === 'string' ? b.audio.replace(/^data:[^,]*,/, '') : '';
   if (b.consent !== true) return json(400, { error: 'NO_CONSENT', message: 'يلزم تأكيد موافقة المريض على التسجيل.' });
   if (!SCRIBE_MIME.includes(mimeType) || !audio || !/^[A-Za-z0-9+/]+=*$/.test(audio)) return json(400, { error: 'invalid request' });
