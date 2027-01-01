@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
+import { readEntry, rememberSource } from '../modules/patient-app/source.js';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { C } from '../modules/theme/index.js';
 import { emailKey } from '../modules/constants/misc.js';
@@ -50,8 +51,16 @@ export default function UnifiedRouter() {
           await sbSignOut();
         }
         const local = loadValidSession();
-        setSession(local && local.kind === 'patient' ? local : null);
-        if (!local || local.kind !== 'patient') clearAllSessions();
+        let patient = local && local.kind === 'patient' ? local : null;
+        if (!patient) clearAllSessions();
+        // direct booking link: a visitor goes straight to the guest booking form (staff sessions returned above)
+        const entry = readEntry(window.location.search);
+        rememberSource(entry.source);
+        if (!patient && entry.book) {
+          patient = buildPatientSessionRecord({ id: null, name: 'زائر', patientCode: null, isGuest: true }, sessionExpiry(false));
+          try { sessionStorage.setItem('iapp_unified_session', JSON.stringify(patient)); } catch { /* storage unavailable: non-fatal */ }
+        }
+        setSession(patient);
       } catch (e) {
         console.warn('session check failed', e);
         setSession(null);

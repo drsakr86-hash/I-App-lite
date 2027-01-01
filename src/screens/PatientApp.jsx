@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { insertBooking, recallSource } from '../modules/patient-app/source.js';
 import {
   POLL_INTERVAL_MS, RATING_POPUP_DELAY_MS, RATING_DONE_DELAY_MS,
   RATING_STARS,
@@ -162,7 +163,7 @@ export default function PatientApp({ patient, onLogout }) {
       const sb = getSB();
       if (!sb) throw new Error("offline");
       const row = buildBookingRow(bookForm, CLINIC_CODE);
-      const { error } = await sb.from(BOOKING_TABLE).insert(row);
+      const { error } = await insertBooking(sb, BOOKING_TABLE, row, recallSource());
       if (error) {
         if (isDuplicateBookingError(error)) {
           notify(t('g6.pa.dupMsg', lang));
