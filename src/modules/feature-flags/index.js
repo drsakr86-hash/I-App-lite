@@ -16,8 +16,8 @@ export const FLAG_DEFS = Object.freeze({
   quick_desk: Object.freeze({ env: 'VITE_FF_QUICK_DESK', storageKey: 'iapp_ff_quick_desk', fallback: true }),
   // Visual-acuity screen (public/va-chart.html) driven from the exam form (?ff=-va_screen turns it off)
   va_screen: Object.freeze({ env: 'VITE_FF_VA_SCREEN', storageKey: 'iapp_ff_va_screen', fallback: true }),
-  // Photo of a paper exam sheet -> reviewed draft. Off until the updated ai-scribe function is deployed (?ff=paper_scan tries it)
-  paper_scan: Object.freeze({ env: 'VITE_FF_PAPER_SCAN', storageKey: 'iapp_ff_paper_scan', fallback: false })
+  // Photo of a paper exam sheet -> reviewed draft. On by default since 2027-01-01 (?ff=-paper_scan turns it off)
+  paper_scan: Object.freeze({ env: 'VITE_FF_PAPER_SCAN', storageKey: 'iapp_ff_paper_scan', fallback: true })
 });
 
 const ON = new Set(['1', 'true', 'on', 'yes']);
