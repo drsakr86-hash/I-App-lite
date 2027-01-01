@@ -50,7 +50,7 @@ export async function analyzeRecording(blob, today, consent) {
 // Phone photos are several MB: shrink to 2000px JPEG (readable handwriting) before sending.
 async function shrinkPhoto(file) {
   const bmp = await window.createImageBitmap(file, { imageOrientation: 'from-image' });
-  const k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+  const k = Math.min(1, 2600 / Math.max(bmp.width, bmp.height)); // small tick boxes on a full A4 page must stay readable
   const cv = document.createElement('canvas');
   cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
   cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);

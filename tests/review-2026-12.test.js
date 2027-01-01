@@ -32,3 +32,12 @@ test('sheet photo: admin only, consent required, draft sanitised', async () => {
   assert.equal(sent.contents[0].parts[0].inline_data.mime_type, 'image/jpeg');
   assert.match(SCAN_SYSTEM, /صورة شيت/);
 });
+
+test('the printed exam sheet and the scan instructions describe the same form', async () => {
+  const { getExamSheetHTML } = await import('../src/modules/print/index.js');
+  const { SHEET_DIAGNOSES } = await import('../src/modules/print/exam-sheet.js');
+  const html = getExamSheetHTML({});
+  for (const word of ['OD', 'OS', 'BCVA', 'C/D', 'Periphery', ...SHEET_DIAGNOSES]) assert.ok(html.includes(word), word);
+  assert.ok(html.indexOf('>OD &nbsp;') < html.indexOf('>OS &nbsp;'), 'OD is the left column, as the scan is told');
+  for (const word of ['OD', 'OS', 'BCVA', 'C/D', 'Periphery', 'followUpDays']) assert.ok(SCAN_SYSTEM.includes(word), word);
+});

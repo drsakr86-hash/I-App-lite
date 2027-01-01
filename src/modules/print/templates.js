@@ -12,6 +12,7 @@ import { t, getLang, dirOf } from '../i18n/index.js';
 import { tv } from '../i18n/tv.js';
 import { letterhead, LETTERHEAD_CSS } from './letterhead.js';
 import { nearRefraction } from './near.js';
+import { examSheetBody, EXAM_SHEET_CSS } from './exam-sheet.js';
 
 const same = x => x;
 const FONT = "font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#17263a;font-size:12px;line-height:1.6";
@@ -185,17 +186,12 @@ export function getGlassesHTMLRaw(rx, patient, docName, clinic) {
   }));
 }
 
-// Empty sheet to fill in by hand during the examination.
+// Empty sheet to fill in by hand during the examination (layout in exam-sheet.js).
 export function getExamSheetHTML(clinic) {
-  const { lang, dir, loc, tr } = ctx();
-  const box = (k, h) => `<h3>${tr(k)}</h3><div style="height:${h}mm"></div>`;
-  const eyes = keys => `<table class="d" dir="ltr"><tr><th style="width:36mm"></th><th>OD</th><th>OS</th></tr>${keys.map(([k, h]) => `<tr><th style="height:${h}mm">${tr(k)}</th><td></td><td></td></tr>`).join("")}</table>`;
-  const body = box("g7.print.exComplaint", 10) + box("g7.print.exHistory", 10)
-    + eyes([["g7.print.exVision", 9], ["g7.print.exRefraction", 9], ["g7.print.exIop", 9], ["g7.print.exAnterior", 20], ["g7.print.exFundus", 24]])
-    + box("g7.print.exDiagnosis", 9) + box("g7.print.exPlan", 10);
+  const { lang, dir, tr } = ctx();
   return page(lang, dir, tr("g7.print.examSheet"), '', letterhead({
-    clinic: clinic || {}, lang, title: tr("g7.print.examSheet"), patient: patientLine({}, null, tr, loc), body, signer: tr("g7.print.signature")
-  }));
+    clinic: clinic || {}, lang, title: tr("g7.print.examSheet"), body: examSheetBody(lang)
+  })).replace(LETTERHEAD_CSS, LETTERHEAD_CSS + EXAM_SHEET_CSS);
 }
 
 export function getRadiologyHTMLRaw(selected, patient, notes, primary, allTests, clinic) {

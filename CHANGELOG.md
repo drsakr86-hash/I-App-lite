@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- 2027-01-01: the blank examination sheet is now a one-page tick-box A4 sheet (`src/modules/print/exam-sheet.js`) and the sheet-photo scan knows its layout (redeploy `ai-scribe`).
 - Review 2026-12-31: chats handed to staff return to the assistant after 6 quiet hours (urgent never) with an "unanswered" inbox filter (`docs/sql/wa-auto-release.sql`); log cleanup (`docs/sql/log-cleanup.sql`); injections record VA / CMT / IOP, show the interval and response curves; injections, hidden follow-ups and Rx-guide edits join the snapshots; weekly encrypted off-site backup workflow (`docs/backup-repo/`); paper-sheet photo to reviewed draft (flag `paper_scan`, on by default since 2027-01-01, `?ff=-paper_scan` turns it off).
 - Booking: Damanhour takes a second Sunday session, 16:00–18:00 (portal and the assistant's copy of the schedule; the Edge Functions need redeploying to see it). Printouts: Rahmaniya address is now "بجوار فرع we".
 - Print: every patient printout is a full A4 page with one letterhead (logo, doctor name and title in Arabic and English) and a footer with both branches, hours, WhatsApp number and QR; header, patient line, footer and page numbers repeat on every page. Internal daily / accounting reports use a small header. Blank handwritten forms (prescription, glasses, exam sheet) from the Prescriptions screen; reading row = distance + ADD; optional follow-up date on the prescription; footer data editable in Settings. No database change. New dependency `qrcode-generator`.
